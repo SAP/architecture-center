@@ -49,16 +49,18 @@ This architecture references NVIDIA Nemotron speech model availability on SAP AI
 
 ## Architecture
 
-The target architecture connects real-time communication, streaming speech inference and agent orchestration. A WebRTC media layer absorbs transport conditions before audio reaches self-hosted speech models on SAP AI Core, while the agent server processes the resulting transcript and produces a spoken response. The speech pipeline runs as a cascade of independently replaceable components.
+The target architecture connects real-time communication, streaming speech inference and agent orchestration. WebRTC transports bidirectional audio with low latency and maintains conversational continuity under jitter, packet loss and variable mobile connectivity before audio reaches the speech pipeline.
+
+SAP AI Core provides the managed inference environment for supported voice models. The agent server processes the resulting transcript and produces a spoken response through a cascade of independently replaceable components.
 
 ```mermaid
 flowchart LR
     subgraph EDGE["Real-Time Edge"]
         CL["Client<br/>Microphone and Speaker"]
-        LK["Real-Time Transport<br/>WebRTC media layer, jitter, packet loss"]
+        LK["LiveKit<br/>WebRTC transport, jitter, packet loss"]
     end
 
-    subgraph AGENT["Agent Server (streaming plugin cascade)"]
+    subgraph AGENT["Agent Server (LiveKit streaming plugin cascade)"]
         direction TB
         VAD["VAD and<br/>Semantic Turn Detection"]
         ORCH["Agent Orchestration Harness<br/>memory, LLM, tool calls"]
@@ -66,8 +68,8 @@ flowchart LR
 
     subgraph AICORE["SAP AI Core (tenant boundary)"]
         direction TB
-        STT["Streaming ASR<br/>speech-to-text"]
-        TTS["Multilingual TTS<br/>text-to-speech"]
+        STT["NVIDIA Nemotron ASR<br/>speech-to-text"]
+        TTS["NVIDIA Magpie TTS Multilingual<br/>text-to-speech"]
     end
 
     ES["Enterprise Systems<br/>registered tools and APIs"]
@@ -93,11 +95,11 @@ flowchart LR
 
 | Component | Description |
 |---|---|
-| Real-Time Edge | A WebRTC media layer handles transport, jitter and packet loss before audio reaches the speech pipeline. An open-source plugin architecture keeps the speech layer interchangeable, so the agent code evolves independently of the models behind it. The current implementation uses LiveKit Cloud. |
-| Agent Server | Processes voice through a streaming cascade of Voice Activity Detection, semantic turn detection, large language model with tool calls, speech-to-text and text-to-speech. A custom plugin routes speech inference to SAP AI Core. Each stage is an independent intervention point. |
+| Real-Time Edge | WebRTC transports low-latency, bidirectional audio and absorbs jitter and packet loss before audio reaches the speech pipeline. This maintains conversational continuity across variable mobile and enterprise network conditions. LiveKit Cloud provides the implementation example for this real-time media layer. |
+| Agent Server | Processes voice through a streaming cascade of Voice Activity Detection, semantic turn detection, large language model with tool calls, speech-to-text and text-to-speech. LiveKit provides the implementation example for the streaming plugin framework, and a custom plugin routes speech inference to SAP AI Core. Each stage is an independent intervention point. |
 | Orchestration | The agent orchestration harness manages memory and large language model calls, and issues tool calls to enterprise systems. |
-| Speech Inference | A streaming speech-to-text model provides multilingual transcription, and a multilingual streaming text-to-speech model provides spoken output. Both deploy through a model inference runtime on SAP AI Core. The current implementation uses NVIDIA Nemotron 3.5 ASR and NVIDIA Magpie TTS Multilingual, served through NVIDIA NIM. |
-| SAP AI Core | Supplies hosting and inference together with the governance, monitoring and lifecycle-management capabilities required for enterprise operation. Inference runs within the tenant boundary with resource-group separation for multi-tenant isolation. |
+| Speech Inference | SAP AI Core serves supported speech models through a managed inference runtime. NVIDIA Nemotron ASR provides the speech-to-text implementation example, and NVIDIA Magpie TTS Multilingual provides the text-to-speech implementation example. Both are served through NVIDIA NIM. |
+| SAP AI Core | Supplies managed hosting and inference for supported voice models together with governance, monitoring and lifecycle-management capabilities required for enterprise operation. The managed inference layer keeps speech models replaceable without customers maintaining model-serving infrastructure. Inference runs within the tenant boundary with resource-group separation for multi-tenant isolation. |
 | SAP Agent Gateway | Extends the platform by routing and authorizing tool calls to enterprise systems. |
 
 ## Flow
