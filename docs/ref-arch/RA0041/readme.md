@@ -106,13 +106,13 @@ flowchart LR
 
 A user turn passes through the cascade from microphone to spoken response. What the user perceives is Time to First Audio, the gap between the end of their turn and the first audio the agent speaks.
 
-1. **Audio Capture.** The client streams microphone audio over WebRTC. The transport layer absorbs jitter and packet loss before the audio reaches the pipeline.
+1. **Audio Capture.** The client streams microphone audio over WebRTC. LiveKit provides the implementation example for the transport layer, which absorbs jitter and packet loss before the audio reaches the pipeline.
 2. **Voice Activity Detection.** A lightweight Voice Activity Detection pass runs first to detect user voice and separate speech from background noise.
-3. **Speech-to-Text.** The streaming speech-to-text model transcribes the audio stream. Vocabulary boosting and custom pronunciation apply at this layer.
+3. **Speech-to-Text.** NVIDIA Nemotron ASR provides the streaming speech-to-text implementation example on SAP AI Core. Vocabulary boosting and custom pronunciation apply at this layer.
 4. **Semantic Turn Detection.** Turn detection determines whether the user has finished the thought, gating the transition from listening to responding.
 5. **Reasoning and Tool Calls.** The agent orchestration harness invokes the large language model, which reasons over the transcript, conversation history and tool results from enterprise systems. Registered tools connect the platform to enterprise systems, and SAP Agent Gateway provides an extension point for governed tool access.
-6. **Text-to-Speech.** The multilingual text-to-speech model converts the response to audio sentence by sentence, with pronunciation dictionaries applied for correct spoken terminology.
-7. **Audio Playback.** Audio streams back to the client before generation completes, shortening the wait the user actually experiences.
+6. **Text-to-Speech.** NVIDIA Magpie TTS Multilingual provides the streaming text-to-speech implementation example on SAP AI Core. The model converts the response to audio sentence by sentence, with pronunciation dictionaries applied for correct spoken terminology.
+7. **Audio Playback.** LiveKit streams audio back to the client before generation completes. This shortens the wait the user experiences and maintains the WebRTC media session through changing network conditions.
 
 ## When to use
 
@@ -128,9 +128,9 @@ A user turn passes through the cascade from microphone to spoken response. What 
 
 2. **Perceived latency over measured latency.** Streaming large language model output to text-to-speech sentence by sentence hides generation latency beyond the first sentence, and streaming audio playback before generation completes shortens the perceived wait. A pipeline that streams at both ends delivers Time to First Audio well below the total generation time.
 
-3. **Self-hosted open models.** Open speech models deploy within SAP AI Core, so inference runs inside the tenant boundary with no third-party data egress. Self-hosting meets data residency requirements and enables customization reuse across the agent fleet.
+3. **Managed voice-model inference.** SAP AI Core serves supported open speech models within the tenant boundary with no third-party data egress. NVIDIA Nemotron ASR and NVIDIA Magpie TTS Multilingual demonstrate the supported-model approach, while SAP AI Core operates the inference layer and enables customization reuse across the agent fleet.
 
-4. **Swappable speech layer.** The plugin architecture of the agent server makes each stage modular. If a model degrades, the pipeline falls back to an alternative rather than failing the interaction, and different models route per language or accent for consistent word error rates.
+4. **Replaceable speech layer.** SAP AI Core keeps the speech-model layer replaceable while the LiveKit plugin framework keeps each streaming stage modular. This separation preserves the agent implementation while the underlying supported model changes.
 
 5. **Vocabulary correction at the serving layer.** Vocabulary boosting and pronunciation dictionaries apply at the speech-to-text and text-to-speech stages without retraining the base model. Correction at speech-to-text protects downstream reasoning, and correction at text-to-speech protects spoken output.
 
@@ -154,7 +154,7 @@ A voice interaction is a continuous audio stream carrying tone, pace and stress 
 - **Reuse across agents.** Vocabulary boosting, pronunciation dictionaries and fine-tuned weights built for one voice agent are shared across the entire agent fleet. With a third-party hosted model, customizations are scoped to a single integration.
 - **KV cache efficiency.** Self-hosted inference shares KV cache across concurrent sessions. For deployments where many users share common system prompts, context prefixes or grounding data, this compounds into meaningful compute savings.
 
-Open speech models deploy within SAP AI Core, eliminating third-party data egress. This deployment characteristic, a self-hostable open model, guided the choice of speech model partner.
+SAP AI Core serves supported open speech models within the tenant boundary, eliminating third-party data egress. NVIDIA Nemotron ASR and NVIDIA Magpie TTS Multilingual demonstrate this managed inference approach through NVIDIA NIM, without requiring customers to maintain model-serving infrastructure.
 
 ## The enterprise vocabulary gap
 
@@ -162,7 +162,7 @@ General-purpose speech models are trained on broad datasets, while enterprise vo
 
 Accuracy matters at both ends of the pipeline. If speech-to-text transcribes a transaction code incorrectly, the large language model reasons from faulty input and downstream actions may be affected. If text-to-speech mispronounces a familiar business term, users lose confidence in the assistant.
 
-The speech models address both ends at the serving layer without retraining. Speech-to-text supports vocabulary boosting and custom pronunciation through lexicon mapping. Text-to-speech supports SSML controls including phoneme tags for exact phonetic pronunciation and custom pronunciation dictionaries at the grapheme-to-phoneme level.
+NVIDIA Nemotron ASR and NVIDIA Magpie TTS Multilingual demonstrate speech-serving capabilities that address both ends of the pipeline without retraining. NVIDIA Nemotron ASR supports vocabulary boosting and custom pronunciation through lexicon mapping. NVIDIA Magpie TTS Multilingual supports SSML controls including phoneme tags for exact phonetic pronunciation and custom pronunciation dictionaries at the grapheme-to-phoneme level.
 
 ## Production failure modes
 
