@@ -14,6 +14,14 @@ const docPath = 'docs/ref-arch/RA0001/readme.md';
 const newsPath = 'news/2026-11-30-safe-news.md';
 const title = 'Safely parse reference architecture front matter';
 const description = 'This reference architecture demonstrates ordinary YAML metadata and preserves its dates, contributors, and Markdown body for site feeds.';
+// The hostile program is fixed test source. Pass its marker path as data;
+// serializing a temporary path into JavaScript source is unnecessary.
+const maliciousPayload = [
+    "(() => {",
+    "  require('node:fs').writeFileSync(process.env.YAML_FRONTMATTER_TEST_MARKER, 'executed');",
+    "  return { title: 'executed', slug: '/ref-arch/executed', last_update: { date: '2026-11-30' } };",
+    "})()",
+].join('\n');
 const benign = [
     '---', 'id: "000123"', `title: ${title}`, `description: ${description}`,
     'slug: /ref-arch/safe', 'contributors: [octocat]', 'authors: [octocat]',
@@ -48,7 +56,7 @@ test('accepts explicit YAML declarations and rejects other languages even with v
 test('rejects executable headers without evaluating their code, including BOM and CRLF', () => {
     const marker = '__yamlFrontMatterExecuted';
     delete globalThis[marker];
-    const payload = `(() => { globalThis.${marker} = true; return { title: 'executed' }; })()`;
+    const payload = "(() => { globalThis.__yamlFrontMatterExecuted = true; return { title: 'executed' }; })()";
     try {
         for (const header of ['---js', '---javascript', '--- javascript', '\uFEFF---js']) {
             for (const lineEnding of ['\n', '\r\n']) {
@@ -98,6 +106,17 @@ test('preserves YAML block scalar chomping and rejects non-mapping metadata', ()
 
 async function withFixture(run) {
     const root = mkdtempSync(join(tmpdir(), 'yaml-frontmatter-test-'));
+    const marker = join(root, 'executed');
+    const withMarkerEnvironment = async (runWithMarker) => {
+        const previous = process.env.YAML_FRONTMATTER_TEST_MARKER;
+        process.env.YAML_FRONTMATTER_TEST_MARKER = marker;
+        try {
+            return await runWithMarker();
+        } finally {
+            if (previous === undefined) delete process.env.YAML_FRONTMATTER_TEST_MARKER;
+            else process.env.YAML_FRONTMATTER_TEST_MARKER = previous;
+        }
+    };
     const write = (relative, content) => {
         const target = join(root, relative);
         mkdirSync(dirname(target), { recursive: true });
@@ -117,6 +136,7 @@ async function withFixture(run) {
             env: {
                 ...process.env, NODE_PATH: process.env.NODE_PATH || join(repoRoot, 'node_modules'), GITHUB_ACTIONS: 'true',
                 GITHUB_STEP_SUMMARY: '', PR_AUTHOR: 'octocat', TODAY: '2026-11-30',
+                YAML_FRONTMATTER_TEST_MARKER: marker,
             },
         });
         if (result.error) throw result.error;
@@ -127,21 +147,42 @@ async function withFixture(run) {
             id: '000123', title, description, source: `@site/${docPath}`, permalink: '/docs/ref-arch/safe',
             frontMatter: { slug: '/ref-arch/safe', last_update: { date: '2026-11-30' } },
         }));
-        await createDocsFeed({
+        await withMarkerEnvironment(() => createDocsFeed({
             siteDir: root, generatedFilesDir: join(root, 'generated'),
             siteConfig: {
                 url: 'https://example.test', baseUrl: '/', title: 'Test site',
                 organizationName: 'Test organization', favicon: 'favicon.ico',
             },
-        }).postBuild({ outDir: join(root, 'out') });
+        }).postBuild({ outDir: join(root, 'out') }));
         return readFileSync(join(root, 'out/docs/ref-arch/rss.xml'), 'utf8');
     };
     try {
-        return await run({ root, write, runScript, runFeed });
+        return await run({ root, marker, write, runScript, runFeed, withMarkerEnvironment });
     } finally {
         rmSync(root, { recursive: true, force: true });
     }
 }
+
+test('hostile fixture writes its marker when intentionally executed and restores the feed environment', async () => {
+    await withFixture(async ({ marker, write, runScript, withMarkerEnvironment }) => {
+        write('src/_scripts/_marker-control.js', maliciousPayload);
+        const result = runScript('_marker-control.js');
+        assert.equal(result.status, 0, result.output);
+        assert.equal(readFileSync(marker, 'utf8'), 'executed');
+        rmSync(marker);
+
+        const previous = process.env.YAML_FRONTMATTER_TEST_MARKER;
+        await withMarkerEnvironment(() => {
+            assert.equal(process.env.YAML_FRONTMATTER_TEST_MARKER, marker);
+            writeFileSync(process.env.YAML_FRONTMATTER_TEST_MARKER, 'executed');
+        });
+        assert.equal(readFileSync(marker, 'utf8'), 'executed');
+        assert.equal(process.env.YAML_FRONTMATTER_TEST_MARKER, previous);
+        rmSync(marker);
+        await assert.rejects(withMarkerEnvironment(() => { throw new Error('Fixture failure'); }), /Fixture failure/);
+        assert.equal(process.env.YAML_FRONTMATTER_TEST_MARKER, previous);
+    });
+});
 
 test('all three validators consume benign YAML and keep their field checks', async () => {
     await withFixture(({ write, runScript }) => {
@@ -181,11 +222,9 @@ test('JSON generators and the feed preserve benign metadata, dates and body exce
 
 for (const kind of ['JavaScript header', 'unsafe YAML tag']) {
     test(`all six consumers reject ${kind} without executing code or emitting its data`, async () => {
-        await withFixture(async ({ root, write, runScript, runFeed }) => {
-            const marker = join(root, 'executed');
-            const payload = `(() => { require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'executed'); return { title: 'executed', slug: '/ref-arch/executed', last_update: { date: '2026-11-30' } }; })()`;
+        await withFixture(async ({ root, marker, write, runScript, runFeed }) => {
             const malicious = kind === 'JavaScript header'
-                ? `---js\n${payload}\n---\nMalicious body`
+                ? `---js\n${maliciousPayload}\n---\nMalicious body`
                 : `---\ntitle: !!js/function "function () { return 'executed'; }"\n---\nMalicious body`;
             write(docPath, malicious);
             write(newsPath, malicious);
