@@ -80,10 +80,6 @@ jobs:
                 .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0];
             core.setOutput('extlinks_run_id', ext ? String(ext.id) : '');
             core.setOutput('head_sha', headSha);
-            const grammar = runs.filter(r => r.name === 'Check Grammar' && r.status === 'completed' &&
-                r.head_branch === headBranch && r.head_repository?.full_name === headRepo)
-                .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0];
-            core.setOutput('grammar_run_id', grammar ? String(grammar.id) : '');
             if (ext && match) {
                 const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
                     owner: context.repo.owner, repo: context.repo.repo, run_id: ext.id, per_page: 100,
@@ -111,12 +107,11 @@ jobs:
         env:
           PR: ${{ steps.resolve.outputs.pr }}
           HEAD_SHA: ${{ steps.resolve.outputs.head_sha }}
-          GRAMMAR_RUN_ID: ${{ steps.resolve.outputs.grammar_run_id }}
         with:
           script: |
             const fs = require('fs');
             const path = require('node:path');
-            const { readBoundedReport, fetchJobLog, grammarFindings } = require(path.join(process.env.GITHUB_WORKSPACE, 'trusted-reporting/.github/scripts/pr-check-reporting.js'));
+            const { readBoundedReport, fetchJobLog, resolveGrammarJob, grammarFindings } = require(path.join(process.env.GITHUB_WORKSPACE, 'trusted-reporting/.github/scripts/pr-check-reporting.js'));
             const prNumber = Number(process.env.PR);
             const headSha = process.env.HEAD_SHA;
             if (!Number.isSafeInteger(prNumber) || prNumber <= 0)
@@ -198,15 +193,10 @@ jobs:
                     }
                     else {
                         try {
-                            const runId = Number(process.env.GRAMMAR_RUN_ID);
-                            if (!Number.isSafeInteger(runId) || runId <= 0)
-                                throw new Error('No completed grammar run is available.');
-                            const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
-                                owner: context.repo.owner, repo: context.repo.repo, run_id: runId, per_page: 100,
+                            const job = await resolveGrammarJob({
+                                github, owner: context.repo.owner, repo: context.repo.repo, check: cr,
+                                headSha, headBranch: expected.head_branch, headRepo: expected.head_repository.full_name,
                             });
-                            const job = jobs.find(j => j.name === 'Check Grammar' && j.status === 'completed');
-                            if (!job)
-                                throw new Error('No completed grammar job is available.');
                             const scanSucceeded = cr.conclusion === 'success' && job.conclusion === 'success';
                             const log = await fetchJobLog({ owner: context.repo.owner, repo: context.repo.repo, jobId: job.id, token: core.getInput('github-token', { required: true }) });
                             const files = await github.paginate(github.rest.pulls.listFiles, {

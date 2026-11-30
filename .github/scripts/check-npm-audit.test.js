@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
+const { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { delimiter, join, relative, resolve } = require('node:path');
 const { spawnSync } = require('node:child_process');
@@ -363,7 +363,7 @@ test('isolated workflow rejects a missing lockfile before calling npm', (t) => {
     assert.equal(sarif, null);
 });
 
-function validateProposedAllowlist(t, allowlist) {
+function validateProposedAllowlist(t, allowlist, entryType = 'file') {
     // Execute the real "validate-proposed-allowlist" shell block against a crafted
     // candidate allowlist, using the trusted base validator (copied as policy code).
     // This covers the fail-closed check that enforcement (which reads the trusted
@@ -381,7 +381,13 @@ function validateProposedAllowlist(t, allowlist) {
     copyFileSync(join(__dirname, 'check-npm-audit.js'), join(root, 'policy/.github/scripts/check-npm-audit.js'));
     if (allowlist !== null) {
         mkdirSync(join(root, 'candidate/.github'), { recursive: true });
-        writeFileSync(join(root, 'candidate/.github/npm-audit-allowlist.json'), typeof allowlist === 'string' ? allowlist : JSON.stringify(allowlist));
+        const filename = join(root, 'candidate/.github/npm-audit-allowlist.json');
+        if (entryType === 'directory') mkdirSync(filename);
+        else if (entryType === 'symlink') {
+            const target = join(root, 'allowlist-target.json');
+            writeFileSync(target, JSON.stringify(allowlist));
+            symlinkSync(target, filename);
+        } else writeFileSync(filename, typeof allowlist === 'string' ? allowlist : JSON.stringify(allowlist));
     }
     return spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', script], {
         cwd: root, encoding: 'utf8', timeout: 10000,
@@ -408,8 +414,24 @@ for (const [name, proposed] of [
     });
 }
 
-test('proposed-allowlist validation skips cleanly when no allowlist is present', (t) => {
+test('proposed-allowlist validation rejects a missing or deleted allowlist', (t) => {
     const result = validateProposedAllowlist(t, null);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /regular, non-symlink file/);
+    assert.ok(!result.stdout.includes('schema-valid'));
+});
+
+for (const entryType of ['directory', 'symlink']) {
+    test('proposed-allowlist validation rejects a ' + entryType, (t) => {
+        const result = validateProposedAllowlist(t, { advisories: {} }, entryType);
+        assert.notEqual(result.status, 0);
+        assert.match(result.stderr, /regular, non-symlink file/);
+        assert.ok(!result.stdout.includes('schema-valid'));
+    });
+}
+
+test('proposed-allowlist validation accepts an explicit empty allowlist', (t) => {
+    const result = validateProposedAllowlist(t, { advisories: {} });
     assert.equal(result.status, 0, result.stderr);
-    assert.ok(result.stdout.includes('nothing to validate'));
+    assert.ok(result.stdout.includes('schema-valid'));
 });

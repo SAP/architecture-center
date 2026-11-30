@@ -125,6 +125,38 @@ test('classifies equivalent action-path spellings so CI-04 and injection are not
     assert.deepEqual(rules(workflow('pull_request_target', expr('github.event.pull_request.head.sha'), undefined, 'github/codeql-action/init@' + SHA)), []);
 });
 
+test('rejects parent-directory checkout and github-script aliases despite full commit pins', () => {
+    for (const alias of ['actions/checkout/dist/..@' + SHA, 'actions/checkout/dist/../.@' + SHA, 'Actions/Checkout/dist/..@' + SHA]) {
+        const findings = auditWorkflow(workflow('pull_request_target', expr('github.event.pull_request.head.sha'), undefined, alias));
+        assert.deepEqual(findings.map(({ rule, location }) => ({ rule, location })), [
+            { rule: 'CI-02', location: 'jobs.check.steps[0].uses' },
+        ], alias);
+        assert.match(findings[0].message, /parent-directory components/);
+    }
+    for (const alias of ['actions/github-script/dist/..@' + SHA, 'actions/github-script/dist/../.@' + SHA]) {
+        const source = JSON.stringify({
+            on: 'pull_request', permissions: {},
+            jobs: { check: { 'runs-on': 'ubuntu-24.04', steps: [{ uses: alias, with: { script: 'console.log("' + expr('github.event.issue.body') + '")' } }] } },
+        });
+        assert.deepEqual(rules(source), ['CI-02'], alias);
+    }
+});
+
+test('rejects parent-directory external reusable workflow paths and preserves ordinary subpaths', () => {
+    const reusable = (uses) => JSON.stringify({ on: 'push', permissions: {}, jobs: { check: { uses } } });
+    assert.deepEqual(rules(reusable('org/repo/.github/workflows/../workflows/check.yml@' + SHA)), ['CI-02']);
+    assert.deepEqual(rules(reusable('org/repo/.github/workflows/check.yml@' + SHA)), []);
+    for (const uses of [
+        'org/action@' + SHA,
+        'org/repo/subdir/action@' + SHA,
+        'github/codeql-action/init@' + SHA,
+        'org/repo/foo..bar/action@' + SHA,
+        'org/repo/.../action@' + SHA,
+    ]) {
+        assert.deepEqual(rules(workflow('pull_request', undefined, undefined, uses)), [], uses);
+    }
+});
+
 test('treats default-branch comment and discussion events as privileged for CI-04 checkout', () => {
     for (const event of ['issue_comment', 'discussion', 'discussion_comment']) {
         // A pwn-request checkout of untrusted PR head content must be flagged.
@@ -222,6 +254,37 @@ function localFixture(t) {
     const run = () => spawnSync(process.execPath, [path.join(__dirname, 'check-workflow-security.js'), root], { encoding: 'utf8' });
     return { root, write, run };
 }
+
+test('CLI rejects external parent-directory aliases reached through a privileged local callee', (t) => {
+    const fixture = localFixture(t);
+    fixture.write('.github/workflows/caller.yml', {
+        on: 'workflow_run', jobs: { check: { uses: './.github/workflows/reusable.yml' } },
+    });
+    fixture.write('.github/workflows/reusable.yml', {
+        on: 'workflow_call',
+        jobs: { check: { 'runs-on': 'ubuntu-24.04', steps: [{ uses: './actions/inner' }] } },
+    });
+    fixture.write('actions/inner/action.yml', {
+        runs: { using: 'composite', steps: [{ uses: 'actions/checkout/dist/..@' + SHA, with: { ref: expr('github.event.workflow_run.head_sha') } }] },
+    });
+    const result = fixture.run();
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.match(result.stderr, /CI-02.*parent-directory components/);
+    assert.ok(result.stderr.includes('actions/inner/action.yml'), result.stderr);
+});
+
+test('local parent-directory components retain repository containment checks', (t) => {
+    const fixture = localFixture(t);
+    fixture.write('actions/inner/action.yml', { runs: { using: 'composite', steps: [] } });
+    fixture.write('.github/workflows/caller.yml', workflow('pull_request', undefined, undefined, './actions/unused/../inner'));
+    let result = fixture.run();
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+
+    fixture.write('.github/workflows/caller.yml', workflow('pull_request', undefined, undefined, './../outside'));
+    result = fixture.run();
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.match(result.stderr, /must stay within the repository/);
+});
 
 test('CLI enforces image pins in a referenced local Docker action outside .github/actions', (t) => {
     const fixture = localFixture(t);

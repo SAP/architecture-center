@@ -82,6 +82,61 @@ async function fetchJobLog({ owner, repo, jobId, token, fetcher = fetch }) {
     return boundedResponseText(response);
 }
 
+function matchesUrl(value, origin, pathname) {
+    if (typeof value !== 'string') return false;
+    try {
+        const url = new URL(value);
+        return url.origin === origin && !url.username && !url.password && !url.search && !url.hash &&
+            url.pathname.toLowerCase() === pathname.toLowerCase();
+    } catch {
+        return false;
+    }
+}
+
+// A rerun keeps its workflow run's created_at but creates a new job/check.
+// Resolve the selected check's exact job, then verify its original run attempt;
+// never substitute another execution's logs just because its name/SHA match.
+async function resolveGrammarJob({ github, owner, repo, check, headSha, headBranch, headRepo }) {
+    if (!/^[A-Za-z0-9_.-]+$/.test(owner) || !/^[A-Za-z0-9_.-]+$/.test(repo) ||
+        !/^[a-f0-9]{40}$/i.test(headSha) || typeof headBranch !== 'string' || !headBranch ||
+        typeof headRepo !== 'string' || !headRepo || !Number.isSafeInteger(check?.id) || check.id <= 0 ||
+        check.name !== 'Check Grammar' || check.status !== 'completed' || check.head_sha !== headSha ||
+        !Number.isSafeInteger(check.check_suite?.id) || check.check_suite.id <= 0) {
+        throw new Error('Invalid selected grammar check.');
+    }
+    let reference;
+    try {
+        reference = new URL(check.details_url);
+    } catch {
+        throw new Error('Selected grammar check has no exact job URL.');
+    }
+    const match = reference.pathname.match(/^\/[^/]+\/[^/]+\/actions\/runs\/([0-9]+)\/job\/([0-9]+)$/);
+    const runId = Number(match?.[1]);
+    const jobId = Number(match?.[2]);
+    const jobPath = '/' + owner + '/' + repo + '/actions/runs/' + runId + '/job/' + jobId;
+    if (!Number.isSafeInteger(runId) || runId <= 0 || !Number.isSafeInteger(jobId) || jobId <= 0 ||
+        !matchesUrl(check.details_url, 'https://github.com', jobPath)) {
+        throw new Error('Selected grammar check has no exact repository job URL.');
+    }
+    const job = (await github.rest.actions.getJobForWorkflowRun({ owner, repo, job_id: jobId })).data;
+    if (job?.id !== jobId || job.run_id !== runId || job.head_sha !== headSha ||
+        job.name !== 'Check Grammar' || job.status !== 'completed' || job.conclusion !== check.conclusion ||
+        !Number.isSafeInteger(job.run_attempt) || job.run_attempt <= 0 ||
+        !matchesUrl(job.check_run_url, 'https://api.github.com', '/repos/' + owner + '/' + repo + '/check-runs/' + check.id) ||
+        !matchesUrl(job.html_url, 'https://github.com', jobPath)) {
+        throw new Error('Grammar job does not match the selected check.');
+    }
+    const run = (await github.rest.actions.getWorkflowRunAttempt({
+        owner, repo, run_id: runId, attempt_number: job.run_attempt,
+    })).data;
+    if (run?.id !== runId || run.run_attempt !== job.run_attempt || run.check_suite_id !== check.check_suite.id ||
+        run.name !== 'Check Grammar' || run.event !== 'pull_request' || run.status !== 'completed' ||
+        run.head_sha !== headSha || run.head_branch !== headBranch || run.head_repository?.full_name !== headRepo) {
+        throw new Error('Grammar run attempt does not match the PR head and selected check.');
+    }
+    return job;
+}
+
 function changedLines(files) {
     const changed = new Map();
     for (const file of files) {
@@ -150,4 +205,4 @@ function grammarFindings(log, files, maxFindings = 20) {
     return { findings, total };
 }
 
-module.exports = { MAX_ARTIFACT_BYTES, MAX_JOB_LOG_BYTES, readBoundedReport, boundedResponseText, fetchJobLog, grammarFindings };
+module.exports = { MAX_ARTIFACT_BYTES, MAX_JOB_LOG_BYTES, readBoundedReport, boundedResponseText, fetchJobLog, resolveGrammarJob, grammarFindings };

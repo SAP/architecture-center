@@ -5,7 +5,7 @@ const path = require('node:path');
 const os = require('node:os');
 const { spawnSync } = require('node:child_process');
 const YAML = require(path.join(__dirname, '../workflows/workflow-security/node_modules/yaml'));
-const { MAX_ARTIFACT_BYTES, MAX_JOB_LOG_BYTES, readBoundedReport, boundedResponseText, fetchJobLog, grammarFindings } = require('./pr-check-reporting');
+const { MAX_ARTIFACT_BYTES, MAX_JOB_LOG_BYTES, readBoundedReport, boundedResponseText, fetchJobLog, resolveGrammarJob, grammarFindings } = require('./pr-check-reporting');
 
 const readWorkflow = (name) => YAML.parse(fs.readFileSync(path.join(__dirname, '../workflows/' + name), 'utf8'));
 const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
@@ -309,25 +309,60 @@ test('grammar log downloads are bounded and never forward the GitHub token to si
     await assert.rejects(() => fetchJobLog({ owner: 'SAP', repo: 'architecture-center', jobId: 42, token: 'test-token', fetcher: async () => new Response(null, { status: 302, headers: { location: 'http://untrusted.example' } }) }), /location/);
 });
 
+function grammarExecution({ runId = 10, jobId = 42, attempt = 1, startedAt = '2026-11-30T08:00:00Z', createdAt = startedAt, headRepo = 'SAP/architecture-center' } = {}) {
+    const headSha = 'a'.repeat(40);
+    const htmlUrl = 'https://github.com/SAP/architecture-center/actions/runs/' + runId + '/job/' + jobId;
+    return {
+        check: {
+            id: jobId, name: 'Check Grammar', head_sha: headSha, status: 'completed', conclusion: 'success',
+            details_url: htmlUrl, html_url: 'https://github.com/SAP/architecture-center/runs/' + jobId,
+            check_suite: { id: 123 }, started_at: startedAt,
+        },
+        job: {
+            id: jobId, name: 'Check Grammar', run_id: runId, run_attempt: attempt, head_sha: headSha,
+            status: 'completed', conclusion: 'success', html_url: htmlUrl,
+            check_run_url: 'https://api.github.com/repos/SAP/architecture-center/check-runs/' + jobId,
+        },
+        run: {
+            id: runId, run_attempt: attempt, name: 'Check Grammar', event: 'pull_request', status: 'completed',
+            head_sha: headSha, head_branch: 'feature', head_repository: { full_name: headRepo },
+            check_suite_id: 123, created_at: createdAt,
+        },
+    };
+}
+
 async function runCommentPublisher(t, {
     stale = false, checkConclusion = 'success', jobConclusion = 'success',
     log = 'docs/example.md:1:1: <img src=x onerror=evil()> <!-- forged -->', logFailure = false,
+    execution = grammarExecution(), otherChecks = [], checkMetadata = {}, jobMetadata = {}, runMetadata = {},
+    jobFailure = false, runFailure = false, logCalls = [],
 } = {}) {
     const data = directory(t);
     const sha = 'a'.repeat(40);
     const comments = [];
-    const check = { id: 1, name: 'Check Grammar', status: 'completed', conclusion: checkConclusion, html_url: 'https://github.com/SAP/architecture-center/actions/runs/10', started_at: '2026-11-30T08:00:00Z' };
-    const job = { id: 42, name: 'Check Grammar', status: 'completed', conclusion: jobConclusion, html_url: check.html_url };
-    const expected = { head_branch: 'feature', head_repository: { full_name: 'SAP/architecture-center' } };
+    const check = { ...execution.check, conclusion: checkConclusion, ...checkMetadata };
+    const job = { ...execution.job, conclusion: jobConclusion, ...jobMetadata };
+    const run = { ...execution.run, ...runMetadata };
+    const expected = { head_branch: execution.run.head_branch, head_repository: execution.run.head_repository };
     const github = { rest: {
         pulls: { get: async () => ({ data: { head: { sha: stale ? 'b'.repeat(40) : sha, ref: 'feature', repo: { full_name: expected.head_repository.full_name } } } }), listFiles: () => {} },
         checks: { listForRef: () => {}, listAnnotations: () => {} },
-        actions: { listJobsForWorkflowRun: () => {} },
+        actions: {
+            getJobForWorkflowRun: async (args) => {
+                assert.deepEqual(args, { owner: 'SAP', repo: 'architecture-center', job_id: execution.job.id });
+                if (jobFailure) throw new Error('Selected grammar job unavailable.');
+                return { data: job };
+            },
+            getWorkflowRunAttempt: async (args) => {
+                assert.deepEqual(args, { owner: 'SAP', repo: 'architecture-center', run_id: execution.run.id, attempt_number: execution.job.run_attempt });
+                if (runFailure) throw new Error('Selected grammar run attempt unavailable.');
+                return { data: run };
+            },
+        },
         issues: { listComments: () => {}, createComment: async (comment) => comments.push(comment), updateComment: async (comment) => comments.push(comment) },
     } };
     github.paginate = async (method) => {
-        if (method === github.rest.checks.listForRef) return [check];
-        if (method === github.rest.actions.listJobsForWorkflowRun) return [job];
+        if (method === github.rest.checks.listForRef) return [...otherChecks, check];
         if (method === github.rest.pulls.listFiles) return [{ filename: 'docs/example.md', status: 'modified', patch: '@@ -1 +1 @@\n-old\n+new' }];
         if (method === github.rest.issues.listComments) return [];
         throw new Error('Unexpected API method.');
@@ -335,7 +370,9 @@ async function runCommentPublisher(t, {
     const safeRequire = (name) => {
         if (name === 'fs' || name === 'node:path') return require(name);
         assert.equal(name, path.join(data.root, 'trusted-reporting/.github/scripts/pr-check-reporting.js'));
-        return { readBoundedReport, grammarFindings, fetchJobLog: async () => {
+        return { readBoundedReport, grammarFindings, resolveGrammarJob, fetchJobLog: async ({ jobId }) => {
+            assert.equal(jobId, execution.job.id, 'Only the selected check job may supply grammar logs.');
+            logCalls.push(jobId);
             if (logFailure) throw new Error('Grammar log unavailable.');
             return log;
         } };
@@ -344,7 +381,7 @@ async function runCommentPublisher(t, {
     const execute = new AsyncFunction('github', 'context', 'core', 'require', 'process', script);
     await execute(github, { repo: { owner: 'SAP', repo: 'architecture-center' }, payload: { workflow_run: expected } },
         { getInput: () => 'test-token', warning: () => {}, info: () => {} }, safeRequire,
-        { env: { GITHUB_WORKSPACE: data.root, PR: '1556', HEAD_SHA: sha, GRAMMAR_RUN_ID: '10' } });
+        { env: { GITHUB_WORKSPACE: data.root, PR: '1556', HEAD_SHA: sha } });
     return comments;
 }
 
@@ -372,7 +409,6 @@ test('actual trusted reporter states no suggestions only after successful gramma
 
 for (const [checkConclusion, jobConclusion] of [
     ['failure', 'failure'], ['cancelled', 'cancelled'], ['timed_out', 'timed_out'],
-    ['success', 'failure'], ['failure', 'success'], ['success', null],
 ]) {
     test('actual trusted reporter does not mark grammar ' + checkConclusion + '/' + jobConclusion + ' clean', async (t) => {
         const [comment] = await runCommentPublisher(t, {
@@ -401,3 +437,101 @@ test('unavailable grammar logs are reported as unavailable instead of clean', as
     assert.ok(!comment.body.includes('No grammar suggestions were reported'));
     assert.ok(!comment.body.includes('All content checks that ran are clean'));
 });
+
+test('grammar reporting no longer selects workflow runs by creation time', () => {
+    const workflow = readWorkflow('check-pr-comment.yml');
+    const resolver = workflow.jobs.comment.steps.find((step) => step.id === 'resolve').with.script;
+    assert.ok(!resolver.includes('grammar_run_id'));
+    const publisher = workflow.jobs.comment.steps.find((step) => step.name === 'Build and upsert comment');
+    assert.equal(publisher.env.GRAMMAR_RUN_ID, undefined);
+    assert.ok(publisher.with.script.includes('resolveGrammarJob'));
+    assert.ok(!publisher.with.script.includes('listJobsForWorkflowRun'));
+});
+
+test('actual reporter uses an older run rerun after a newer-created run', async (t) => {
+    const selected = grammarExecution({ runId: 100, jobId: 1002, attempt: 2, createdAt: '2026-11-30T08:00:00Z', startedAt: '2026-11-30T10:00:00Z' });
+    const laterCreated = grammarExecution({ runId: 200, jobId: 2001, createdAt: '2026-11-30T09:00:00Z', startedAt: '2026-11-30T09:00:00Z' });
+    const logCalls = [];
+    const [comment] = await runCommentPublisher(t, {
+        execution: selected, otherChecks: [laterCreated.check], logCalls,
+        log: 'docs/example.md:1:1: Advice from the selected retry',
+    });
+    assert.deepEqual(logCalls, [1002]);
+    assert.ok(comment.body.includes('Advice from the selected retry'));
+    assert.ok(comment.body.includes('/actions/runs/100/job/1002'));
+    assert.ok(!comment.body.includes('/actions/runs/200/'));
+});
+
+test('actual reporter verifies the exact second attempt within the same run', async (t) => {
+    const first = grammarExecution({ runId: 100, jobId: 1001 });
+    const second = grammarExecution({ runId: 100, jobId: 1002, attempt: 2, startedAt: '2026-11-30T10:00:00Z' });
+    const logCalls = [];
+    const [comment] = await runCommentPublisher(t, { execution: second, otherChecks: [first.check], logCalls, log: '' });
+    assert.deepEqual(logCalls, [1002]);
+    assert.ok(comment.body.includes('No grammar suggestions were reported for the changed lines.'));
+});
+
+test('actual reporter keeps a selected failed retry partial instead of using an earlier success', async (t) => {
+    const first = grammarExecution({ runId: 100, jobId: 1001 });
+    const second = grammarExecution({ runId: 100, jobId: 1002, attempt: 2, startedAt: '2026-11-30T10:00:00Z' });
+    const logCalls = [];
+    const [comment] = await runCommentPublisher(t, {
+        execution: second, otherChecks: [first.check], checkConclusion: 'failure', jobConclusion: 'failure', logCalls,
+    });
+    assert.deepEqual(logCalls, [1002]);
+    assert.ok(comment.body.includes('Partial grammar suggestions:'));
+    assert.ok(!comment.body.includes('All content checks that ran are clean'));
+});
+
+test('actual reporter accepts an exact fork run without changing the base-repository log endpoint', async (t) => {
+    const logCalls = [];
+    const [comment] = await runCommentPublisher(t, { execution: grammarExecution({ headRepo: 'contributor/fork' }), logCalls });
+    assert.deepEqual(logCalls, [42]);
+    assert.ok(comment.body.includes('Grammar findings are advisory.'));
+    assert.ok(!comment.body.includes('output is unavailable'));
+});
+
+test('job/check correlation uses check_run_url rather than assuming their numeric IDs are identical', async (t) => {
+    const logCalls = [];
+    const [comment] = await runCommentPublisher(t, {
+        checkMetadata: { id: 99 },
+        jobMetadata: { check_run_url: 'https://api.github.com/repos/SAP/architecture-center/check-runs/99' }, logCalls,
+    });
+    assert.deepEqual(logCalls, [42]);
+    assert.ok(!comment.body.includes('output is unavailable'));
+});
+
+for (const [name, options] of [
+    ['foreign repository URL', { checkMetadata: { details_url: 'https://github.com/other/repository/actions/runs/10/job/42' } }],
+    ['non-GitHub URL', { checkMetadata: { details_url: 'https://attacker.invalid/SAP/architecture-center/actions/runs/10/job/42' } }],
+    ['missing exact job URL', { checkMetadata: { details_url: undefined } }],
+    ['foreign check head', { checkMetadata: { head_sha: 'b'.repeat(40) } }],
+    ['foreign job head', { jobMetadata: { head_sha: 'b'.repeat(40) } }],
+    ['different job/check identity', { jobMetadata: { check_run_url: 'https://api.github.com/repos/SAP/architecture-center/check-runs/999' } }],
+    ['different job run', { jobMetadata: { run_id: 999 } }],
+    ['invalid job attempt', { jobMetadata: { run_attempt: 0 } }],
+    ['incomplete job', { jobMetadata: { status: 'in_progress' } }],
+    ['different run attempt', { runMetadata: { run_attempt: 2 } }],
+    ['different check suite', { runMetadata: { check_suite_id: 999 } }],
+    ['foreign run head', { runMetadata: { head_sha: 'b'.repeat(40) } }],
+    ['foreign head branch', { runMetadata: { head_branch: 'other-branch' } }],
+    ['foreign head repository', { runMetadata: { head_repository: { full_name: 'attacker/fork' } } }],
+    ['non-PR execution', { runMetadata: { event: 'push' } }],
+    ['incomplete run attempt', { runMetadata: { status: 'in_progress' } }],
+    ['check/job conclusion mismatch', { checkConclusion: 'success', jobConclusion: 'failure' }],
+    ['job/check conclusion mismatch', { checkConclusion: 'failure', jobConclusion: 'success' }],
+    ['missing job conclusion', { jobConclusion: null }],
+    ['unavailable exact job', { jobFailure: true }],
+    ['unavailable exact run attempt', { runFailure: true }],
+]) {
+    test('actual reporter refuses ' + name + ' without fetching substitute logs', async (t) => {
+        const logCalls = [];
+        const [comment] = await runCommentPublisher(t, { ...options, logCalls });
+        assert.deepEqual(logCalls, []);
+        assert.ok(comment.body.includes('Grammar output is unavailable in the summary.'));
+        assert.ok(comment.body.includes('Grammar output is incomplete or unavailable'));
+        assert.ok(comment.body.includes('[check run]'));
+        assert.ok(!comment.body.includes('No grammar suggestions were reported'));
+        assert.ok(!comment.body.includes('All content checks that ran are clean'));
+    });
+}

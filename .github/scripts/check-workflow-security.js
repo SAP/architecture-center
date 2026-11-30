@@ -240,7 +240,13 @@ function auditWorkflow(source, baseRepository = 'SAP/architecture-center', optio
 
     function checkUses(uses, location, parts, reusableJob = false) {
         if (uses === undefined) return;
-        if (typeof uses !== 'string' || (!uses.startsWith('./') && !PINNED_ACTION.test(uses) && !PINNED_DOCKER.test(uses))) {
+        // The runner resolves action subpaths through the filesystem. Reject
+        // parent-directory components instead of allowing aliases such as
+        // actions/checkout/dist/.. to evade checkout/script classification.
+        // Repository-local paths retain their separate containment validation.
+        if (typeof uses === 'string' && !uses.startsWith('./') && uses.split('@')[0].split('/').includes('..')) {
+            diagnostic('CI-02', location, 'External action/reusable workflow paths must not contain parent-directory components.', parts);
+        } else if (typeof uses !== 'string' || (!uses.startsWith('./') && !PINNED_ACTION.test(uses) && !PINNED_DOCKER.test(uses))) {
             diagnostic('CI-02', location, 'External actions/reusable workflows must use a full commit SHA; Docker actions must use a SHA-256 digest.', parts);
         }
         if (typeof uses === 'string' && uses.startsWith('./')) {

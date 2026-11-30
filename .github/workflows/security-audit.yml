@@ -387,9 +387,9 @@ jobs:
           # here with the trusted base validator: candidate data in, no candidate
           # code executed. evaluateAudit runs validateAllowlist and throws on
           # malformed entries.
-          if [ ! -f "$CANDIDATE_ALLOWLIST" ]; then
-            echo "No proposed npm audit allowlist present; nothing to validate."
-            exit 0
+          if [ ! -f "$CANDIDATE_ALLOWLIST" ] || [ -L "$CANDIDATE_ALLOWLIST" ]; then
+            echo "Proposed npm audit allowlist must be present as a regular, non-symlink file." >&2
+            exit 1
           fi
           node -e '
             const { evaluateAudit } = require("./policy/.github/scripts/check-npm-audit.js");
