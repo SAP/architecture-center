@@ -202,11 +202,12 @@ export default function ArticleFormDialog({
                 </FormItem>
 
                 <FormItem labelContent={<Label>Keywords</Label>}>
-                    <Input
+                    <input
                         value={keywordsInput}
-                        onInput={handleKeywordsChange}
+                        onInput={(e) => handleKeywordsChange(e as unknown as InputEvent)}
+                        onChange={(e) => handleKeywordsChange(e as unknown as InputEvent)}
                         placeholder="e.g. SAP BTP, AI, Cloud (comma-separated)"
-                        style={{ width: '100%' }}
+                        style={{ width: '100%', height: '2.25rem', padding: '0 0.5rem', border: '1px solid #bbb', borderRadius: '0.25rem', fontSize: '0.875rem', boxSizing: 'border-box' }}
                     />
                 </FormItem>
 
