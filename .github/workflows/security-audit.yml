@@ -12,6 +12,8 @@ on:
       - '.github/scripts/check-workflow-security.js'
       - '.github/scripts/check-workflow-security.test.js'
       - '.github/actions/**'
+      - '**/action.yml'
+      - '**/action.yaml'
       - '.github/workflows/**'
   schedule:
     - cron: '17 4 * * 1'
