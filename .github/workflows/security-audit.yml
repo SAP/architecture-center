@@ -348,6 +348,56 @@ jobs:
       - name: Test proposed npm audit policy
         shell: bash
         run: node --test .github/scripts/check-npm-audit.test.js .github/scripts/trusted-reporting.test.js
+  validate-proposed-allowlist:
+    name: Validate Proposed npm Audit Allowlist
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout proposed allowlist
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: candidate
+          sparse-checkout: |-
+            .github/npm-audit-allowlist.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Checkout trusted allowlist validator
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          path: policy
+          sparse-checkout: |-
+            .github/scripts/check-npm-audit.js
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: "24"
+      - name: Validate proposed allowlist schema with trusted code
+        shell: bash
+        env:
+          CANDIDATE_ALLOWLIST: candidate/.github/npm-audit-allowlist.json
+        run: |
+          # Enforcement reads the trusted base allowlist, so an invalid expiry or
+          # schema error in the PR's proposed allowlist would otherwise pass every
+          # check and only break audits once merged. Validate the candidate file
+          # here with the trusted base validator: candidate data in, no candidate
+          # code executed. evaluateAudit runs validateAllowlist and throws on
+          # malformed entries.
+          if [ ! -f "$CANDIDATE_ALLOWLIST" ]; then
+            echo "No proposed npm audit allowlist present; nothing to validate."
+            exit 0
+          fi
+          node -e '
+            const { evaluateAudit } = require("./policy/.github/scripts/check-npm-audit.js");
+            const fs = require("node:fs");
+            const allowlist = JSON.parse(fs.readFileSync(process.env.CANDIDATE_ALLOWLIST, "utf8"));
+            evaluateAudit({ auditReportVersion: 2, vulnerabilities: {} }, allowlist);
+            process.stdout.write("Proposed npm audit allowlist is schema-valid.\n");
+          '
   publish-npm-audit:
     name: Publish npm Audit (${{ matrix.toolchain }})
     needs:

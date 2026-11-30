@@ -109,6 +109,22 @@ test('preserves unprivileged PR validation against a contributor head', () => {
     assert.deepEqual(rules(workflow('pull_request', expr('github.event.pull_request.head.sha'))), []);
 });
 
+test('classifies equivalent action-path spellings so CI-04 and injection are not bypassed', () => {
+    // GitHub resolves these aliases to the root action; the scanner must too.
+    for (const alias of ['actions/checkout/.@' + SHA, 'actions/checkout//@' + SHA, 'Actions/Checkout/.@' + SHA]) {
+        assert.deepEqual(rules(workflow('pull_request_target', expr('github.event.pull_request.head.sha'), undefined, alias)), ['CI-04'], alias);
+    }
+    for (const alias of ['actions/github-script/.@' + SHA, 'actions/github-script//@' + SHA]) {
+        const source = JSON.stringify({
+            on: 'pull_request', permissions: {},
+            jobs: { check: { 'runs-on': 'ubuntu-24.04', steps: [{ uses: alias, with: { script: 'console.log("' + expr('github.event.issue.body') + '")' } }] } },
+        });
+        assert.deepEqual(rules(source), ['WF-SCRIPT-INJECTION'], alias);
+    }
+    // Genuine subpath actions keep their own identity and must not be misclassified.
+    assert.deepEqual(rules(workflow('pull_request_target', expr('github.event.pull_request.head.sha'), undefined, 'github/codeql-action/init@' + SHA)), []);
+});
+
 test('treats default-branch comment and discussion events as privileged for CI-04 checkout', () => {
     for (const event of ['issue_comment', 'discussion', 'discussion_comment']) {
         // A pwn-request checkout of untrusted PR head content must be flagged.

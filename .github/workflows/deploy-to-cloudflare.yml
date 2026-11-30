@@ -147,7 +147,10 @@ jobs:
           # failing closed. artifact-digest records the ZIP digest for auditing;
           # it is not compared to a directory hash.
           node .github/scripts/check-deployment-artifact.js verify "$DEPLOYMENT_ARTIFACT_DIR"
-          test ! -e build && test ! -L build
+          if [ -e build ] || [ -L build ]; then
+            echo "Refusing to stage: a 'build' entry already exists in the workspace." >&2
+            exit 1
+          fi
           mv "$DEPLOYMENT_ARTIFACT_DIR/build" ./build
 
       - name: Check production commit freshness

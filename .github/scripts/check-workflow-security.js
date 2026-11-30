@@ -32,6 +32,16 @@ function events(on) {
     return on && typeof on === 'object' ? Object.keys(on) : [];
 }
 
+// Canonical owner/repo[/subpath] identity of a `uses:` reference, independent of
+// the ref and of equivalent path spellings. GitHub resolves actions/checkout/.@sha
+// and actions/checkout//@sha to the root action, so classification (CI-04 checkout,
+// github-script injection) must collapse '.' and empty path segments before
+// comparing, or those aliases would slip past the exact-name checks.
+function actionName(uses) {
+    if (typeof uses !== 'string') return undefined;
+    return uses.split('@')[0].toLowerCase().split('/').filter((segment) => segment !== '' && segment !== '.').join('/');
+}
+
 function safeBaseRef(ref) {
     if (ref === undefined || ref === '') return true;
     if (typeof ref !== 'string') return false;
@@ -249,13 +259,13 @@ function auditWorkflow(source, baseRepository = 'SAP/architecture-center', optio
             checkExecutable(step.run, stepLocation + '.run', [...stepParts, 'run']);
             // github-script's script input is executable JavaScript. Other
             // action inputs are data and are not scanned as shell commands.
-            if (typeof step.uses === 'string' && step.uses.split('@')[0].toLowerCase() === 'actions/github-script') {
+            if (actionName(step.uses) === 'actions/github-script') {
                 checkExecutable(step.with?.script, stepLocation + '.with.script', [...stepParts, 'with', 'script']);
             }
             if (step['continue-on-error'] === true) {
                 diagnostic('WF-CONTINUE-ON-ERROR', stepLocation + '.continue-on-error', 'Review whether continuing after this step fails could silence a security check.', [...stepParts, 'continue-on-error'], 'warning');
             }
-            if (!privileged || typeof step.uses !== 'string' || step.uses.split('@')[0].toLowerCase() !== 'actions/checkout') return;
+            if (!privileged || actionName(step.uses) !== 'actions/checkout') return;
             const inputs = step.with || {};
             if (typeof inputs !== 'object' || Array.isArray(inputs)) throw new Error(stepLocation + '.with must be a mapping.');
             if (!safeBaseRef(inputs.ref) || !safeRepository(inputs.repository, inputs.ref, baseRepository)) {

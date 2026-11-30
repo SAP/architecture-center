@@ -101,8 +101,16 @@ for (const mutation of ['valid', 'tampered', 'existing-build-symlink']) {
         writeFileSync(join(build, 'index.html'), '<html>valid</html>');
         writeFileSync(join(build, '_headers'), '/*\n  X-Content-Type-Options: nosniff\n');
         const digest = createManifest(build, join(artifact, MANIFEST_NAME));
+        const decoy = join(root, 'outside-decoy');
         if (mutation === 'tampered') writeFileSync(join(build, 'index.html'), '<html>alter</html>');
-        if (mutation === 'existing-build-symlink') symlinkSync(build, join(root, 'build'));
+        if (mutation === 'existing-build-symlink') {
+            // Point the pre-existing build entry at a directory OUTSIDE the verified
+            // artifact. If the fail-closed guard were removed, mv would follow the
+            // symlink and stage this unverified content, so the test must catch that.
+            mkdirSync(decoy, { recursive: true });
+            writeFileSync(join(decoy, 'index.html'), '<html>unverified</html>');
+            symlinkSync(decoy, join(root, 'build'));
+        }
         const result = spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', step('Verify static site artifact').run], {
             cwd: root, encoding: 'utf8', timeout: 10000,
             env: { PATH: process.env.PATH, DEPLOYMENT_ARTIFACT_DIR: artifact, BUILD_MANIFEST_DIGEST: digest },
@@ -116,6 +124,12 @@ for (const mutation of ['valid', 'tampered', 'existing-build-symlink']) {
             assert.notEqual(result.status, 0);
             assert.equal(existsSync(build), true);
             if (mutation === 'tampered') assert.equal(existsSync(join(root, 'build')), false);
+            if (mutation === 'existing-build-symlink') {
+                // Guard aborted before the mv: the verified artifact was not staged
+                // into the decoy, and the untrusted target is left untouched.
+                assert.equal(existsSync(join(decoy, 'build')), false);
+                assert.equal(readFileSync(join(decoy, 'index.html'), 'utf8'), '<html>unverified</html>');
+            }
         }
     });
 }

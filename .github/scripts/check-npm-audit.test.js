@@ -362,3 +362,54 @@ test('isolated workflow rejects a missing lockfile before calling npm', (t) => {
     assert.equal(result.status, 1);
     assert.equal(sarif, null);
 });
+
+function validateProposedAllowlist(t, allowlist) {
+    // Execute the real "validate-proposed-allowlist" shell block against a crafted
+    // candidate allowlist, using the trusted base validator (copied as policy code).
+    // This covers the fail-closed check that enforcement (which reads the trusted
+    // base allowlist) would otherwise never apply to the PR's proposed allowlist.
+    const workflow = readFileSync(join(__dirname, '../workflows/security-audit.yml'), 'utf8');
+    const job = workflow.split('  validate-proposed-allowlist:\n')[1]?.split('\n  publish-npm-audit:')[0];
+    assert.ok(job, 'Missing proposed-allowlist validation job.');
+    const run = job.split('      - name: Validate proposed allowlist schema with trusted code\n')[1]?.split('        run: |\n')[1];
+    assert.ok(run, 'Missing proposed-allowlist validation shell command.');
+    const script = run.split('\n').filter((line) => line.startsWith('          ')).map((line) => line.slice(10)).join('\n');
+
+    const root = mkdtempSync(join(tmpdir(), 'validate-allowlist-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    mkdirSync(join(root, 'policy/.github/scripts'), { recursive: true });
+    copyFileSync(join(__dirname, 'check-npm-audit.js'), join(root, 'policy/.github/scripts/check-npm-audit.js'));
+    if (allowlist !== null) {
+        mkdirSync(join(root, 'candidate/.github'), { recursive: true });
+        writeFileSync(join(root, 'candidate/.github/npm-audit-allowlist.json'), typeof allowlist === 'string' ? allowlist : JSON.stringify(allowlist));
+    }
+    return spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', script], {
+        cwd: root, encoding: 'utf8', timeout: 10000,
+        env: { PATH: process.env.PATH, CANDIDATE_ALLOWLIST: 'candidate/.github/npm-audit-allowlist.json' },
+    });
+}
+
+test('proposed-allowlist validation accepts a schema-valid allowlist', (t) => {
+    const result = validateProposedAllowlist(t, { advisories: { [newAdvisory]: { expires: '2099-01-01', reason: 'tracked upstream fix' } } });
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(result.stdout.includes('schema-valid'));
+});
+
+for (const [name, proposed] of [
+    ['a malformed expiry', { advisories: { [newAdvisory]: { expires: '2099-13-99', reason: 'bad date' } } }],
+    ['a missing reason', { advisories: { [newAdvisory]: { expires: '2099-01-01' } } }],
+    ['a non-object allowlist', [1, 2, 3]],
+    ['invalid JSON', '{ not json'],
+]) {
+    test('proposed-allowlist validation fails closed on ' + name, (t) => {
+        const result = validateProposedAllowlist(t, proposed);
+        assert.notEqual(result.status, 0);
+        assert.ok(!result.stdout.includes('schema-valid'));
+    });
+}
+
+test('proposed-allowlist validation skips cleanly when no allowlist is present', (t) => {
+    const result = validateProposedAllowlist(t, null);
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(result.stdout.includes('nothing to validate'));
+});
