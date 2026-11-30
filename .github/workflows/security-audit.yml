@@ -1,30 +1,32 @@
+# Audit execution and proposed tests are read-only. SARIF is regenerated
+# from bounded same-run JSON in a fresh job using trusted base policy code.
 name: Security Audit
-
 on:
   pull_request:
-    branches: [dev, main]
+    branches:
+      - dev
+      - main
     paths:
-      - 'package.json'
-      - 'package-lock.json'
-      - '.github/npm-audit-allowlist.json'
-      - '.github/scripts/check-npm-audit.js'
-      - '.github/scripts/check-npm-audit.test.js'
-      - '.github/scripts/check-workflow-security.js'
-      - '.github/scripts/check-workflow-security.test.js'
-      - '.github/actions/**'
-      - '**/action.yml'
-      - '**/action.yaml'
-      - '.github/workflows/**'
+      - package.json
+      - package-lock.json
+      - .github/npm-audit-allowlist.json
+      - .github/scripts/check-npm-audit.js
+      - .github/scripts/check-npm-audit.test.js
+      - .github/scripts/check-workflow-security.js
+      - .github/scripts/check-workflow-security.test.js
+      - .github/actions/**
+      - "**/action.yml"
+      - "**/action.yaml"
+      - .github/workflows/**
+      - .github/scripts/trusted-reporting.test.js
+      - .github/scripts/pr-check-reporting.js
   schedule:
-    - cron: '17 4 * * 1'
-  workflow_dispatch:
-
+    - cron: 17 4 * * 1
+  workflow_dispatch: null
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
-
 permissions: {}
-
 jobs:
   audit-scripts:
     name: Audit npm Scripts
@@ -32,13 +34,22 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      security-events: write
     steps:
-      - name: Checkout
+      - name: Checkout candidate dependency files
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          path: candidate
           persist-credentials: false
-
+      - name: Checkout trusted npm audit policy
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          path: policy
+          sparse-checkout: |-
+            .github/scripts/check-npm-audit.js
+            .github/npm-audit-allowlist.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - name: Check for dangerous npm lifecycle scripts
         shell: bash
         run: |
@@ -84,7 +95,6 @@ jobs:
           else
             echo "✅ No critical issues found in npm scripts."
           fi
-
       - name: Check for suspicious patterns in scripts
         shell: bash
         run: |
@@ -128,43 +138,42 @@ jobs:
           fi
 
           echo "✅ No suspicious patterns detected."
-
       - name: Set up Node.js
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
-          node-version: 'lts/*'
-
-      - name: Test npm audit policy
-        shell: bash
-        run: node --test .github/scripts/check-npm-audit.test.js
-
+          node-version: "24"
       - name: Run and enforce npm audit
         id: npm-audit
         shell: bash
         run: |
           [ -f package-lock.json ] || { echo "package-lock.json not found."; exit 1; }
+          test -f "${GITHUB_WORKSPACE}/policy/.github/scripts/check-npm-audit.js"
+          test -f "${GITHUB_WORKSPACE}/policy/.github/npm-audit-allowlist.json"
+          test ! -L package.json && test ! -L package-lock.json
+          test ! -L npm-audit.json && test ! -L npm-audit.sarif
+          AUDIT_DIRECTORY=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/npm-audit-root.XXXXXX")
+          trap 'rm -rf -- "$AUDIT_DIRECTORY"' EXIT
+          cp package.json package-lock.json "$AUDIT_DIRECTORY/"
           audit_status=0
-          npm audit --json > npm-audit.json || audit_status=$?
+          npm audit --prefix "$AUDIT_DIRECTORY" --userconfig=/dev/null --registry=https://registry.npmjs.org --json > npm-audit.json || audit_status=$?
           echo "npm audit exit status: ${audit_status}"
           if [ "${audit_status}" -gt 1 ]; then
             echo "npm audit failed before it could complete."
             exit "${audit_status}"
           fi
-          node .github/scripts/check-npm-audit.js \
+          node "${GITHUB_WORKSPACE}/policy/.github/scripts/check-npm-audit.js" \
             npm-audit.json \
-            .github/npm-audit-allowlist.json \
+            "${GITHUB_WORKSPACE}/policy/.github/npm-audit-allowlist.json" \
             npm-audit.sarif
-
-      - name: Upload npm audit SARIF
-        # Fork PRs get a read-only token, so SARIF upload would 403. Upload only on
-        # same-repo events (push/schedule/dispatch, or a same-repo PR); forks still
-        # get the npm-audit text output and the job summary.
-        if: always() && hashFiles('npm-audit.sarif') != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-        uses: github/codeql-action/upload-sarif@5595ccaf912efad79be6eef63a5619ff05969be3 # v4
+      - name: Upload raw npm audit report
+        id: audit-report
+        if: ${{ always() && hashFiles('candidate/npm-audit.json') != '' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
-          sarif_file: npm-audit.sarif
-          category: npm-audit
-
+          name: npm-audit-root-${{ github.run_id }}-${{ github.run_attempt }}
+          path: candidate/npm-audit.json
+          if-no-files-found: error
+          retention-days: 1
       - name: Write job summary
         if: always()
         shell: bash
@@ -179,58 +188,78 @@ jobs:
             echo "**Ref:** \`$GH_REF\`  "
             echo "**Run:** [$GITHUB_RUN_ID]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
           } >> "$GITHUB_STEP_SUMMARY"
-
+    defaults:
+      run:
+        working-directory: candidate
+    outputs:
+      audit-artifact-id: ${{ steps.audit-report.outputs.artifact-id }}
   audit-isolated-toolchains:
     name: Audit Isolated Toolchains (${{ matrix.toolchain }})
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     strategy:
-      # Report every isolated tree even when another audit fails.
       fail-fast: false
       matrix:
-        toolchain: [wrangler, cspell, workflow-security]
+        toolchain:
+          - wrangler
+          - cspell
+          - workflow-security
     permissions:
       contents: read
-      security-events: write
     env:
       TOOLCHAIN_DIRECTORY: .github/workflows/${{ matrix.toolchain }}
     steps:
-      - name: Checkout
+      - name: Checkout candidate dependency files
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          path: candidate
           persist-credentials: false
-
+      - name: Checkout trusted npm audit policy
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          path: policy
+          sparse-checkout: |-
+            .github/scripts/check-npm-audit.js
+            .github/npm-audit-allowlist.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - name: Set up Node.js
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
-          node-version: '24'
-
+          node-version: "24"
       - name: Run and enforce isolated npm audit
         shell: bash
-        # Audit committed lockfiles directly; do not install packages or run lifecycle scripts.
         run: |
           [ -f "${TOOLCHAIN_DIRECTORY}/package-lock.json" ] || { echo "Toolchain package-lock.json not found."; exit 1; }
+          test -f "${GITHUB_WORKSPACE}/policy/.github/scripts/check-npm-audit.js"
+          test -f "${GITHUB_WORKSPACE}/policy/.github/npm-audit-allowlist.json"
+          test ! -L "${TOOLCHAIN_DIRECTORY}/package.json" && test ! -L "${TOOLCHAIN_DIRECTORY}/package-lock.json"
+          test ! -L npm-audit.json && test ! -L npm-audit.sarif
+          AUDIT_DIRECTORY=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/npm-audit-isolated.XXXXXX")
+          trap 'rm -rf -- "$AUDIT_DIRECTORY"' EXIT
+          cp "${TOOLCHAIN_DIRECTORY}/package.json" "${TOOLCHAIN_DIRECTORY}/package-lock.json" "$AUDIT_DIRECTORY/"
           audit_status=0
-          npm audit --prefix "${TOOLCHAIN_DIRECTORY}" --json > npm-audit.json || audit_status=$?
+          npm audit --prefix "$AUDIT_DIRECTORY" --userconfig=/dev/null --registry=https://registry.npmjs.org --json > npm-audit.json || audit_status=$?
           echo "npm audit exit status: ${audit_status}"
           if [ "${audit_status}" -gt 1 ]; then
             echo "npm audit failed before it could complete."
             exit "${audit_status}"
           fi
-          node .github/scripts/check-npm-audit.js \
+          node "${GITHUB_WORKSPACE}/policy/.github/scripts/check-npm-audit.js" \
             npm-audit.json \
-            .github/npm-audit-allowlist.json \
+            "${GITHUB_WORKSPACE}/policy/.github/npm-audit-allowlist.json" \
             npm-audit.sarif \
             "${TOOLCHAIN_DIRECTORY}/package-lock.json"
-
-      - name: Upload isolated npm audit SARIF
-        # Fork PRs still run and enforce the audit; their read-only tokens cannot upload SARIF.
-        if: always() && hashFiles('npm-audit.sarif') != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-        uses: github/codeql-action/upload-sarif@5595ccaf912efad79be6eef63a5619ff05969be3 # v4
+      - name: Upload raw npm audit report
+        id: audit-report
+        if: ${{ always() && hashFiles('candidate/npm-audit.json') != '' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
-          sarif_file: npm-audit.sarif
-          category: npm-audit-${{ matrix.toolchain }}
-
+          name: npm-audit-${{ matrix.toolchain }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: candidate/npm-audit.json
+          if-no-files-found: error
+          retention-days: 1
       - name: Write job summary
         if: always()
         shell: bash
@@ -246,7 +275,9 @@ jobs:
             echo "**Ref:** \`$GH_REF\`  "
             echo "**Run:** [$GITHUB_RUN_ID]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
           } >> "$GITHUB_STEP_SUMMARY"
-
+    defaults:
+      run:
+        working-directory: candidate
   audit-workflows:
     name: Lint GitHub Workflows
     runs-on: ubuntu-24.04
@@ -259,14 +290,12 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-
       - name: Lint workflows with actionlint
         uses: reviewdog/action-actionlint@ae857e78c1b42b3d0a49637181b09d3d56d402b4 # v1.84.1
         with:
           reporter: github-check
           filter_mode: nofilter
           fail_level: error
-
       - name: Write job summary
         if: always()
         shell: bash
@@ -281,7 +310,6 @@ jobs:
             echo "**Ref:** \`$GH_REF\`  "
             echo "**Run:** [$GITHUB_RUN_ID]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
           } >> "$GITHUB_STEP_SUMMARY"
-
   dependency-review:
     name: Dependency Review
     runs-on: ubuntu-24.04
@@ -294,11 +322,130 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-
       - name: Dependency Review
         uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
         with:
           fail-on-severity: high
-          # Deny strongly copyleft licenses incompatible with Apache-2.0 / MIT projects.
-          # Adjust or extend this list to match the project's own license policy.
           deny-licenses: AGPL-3.0-only, AGPL-3.0-or-later, GPL-2.0-only, GPL-2.0-or-later, GPL-3.0-only, GPL-3.0-or-later
+  audit-policy-tests:
+    name: Test Proposed npm Audit Policy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout proposed policy tests
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: "24"
+      - name: Install isolated parser for policy tests
+        shell: bash
+        run: npm ci --ignore-scripts --prefix .github/workflows/workflow-security
+      - name: Test proposed npm audit policy
+        shell: bash
+        run: node --test .github/scripts/check-npm-audit.test.js .github/scripts/trusted-reporting.test.js
+  publish-npm-audit:
+    name: Publish npm Audit (${{ matrix.toolchain }})
+    needs:
+      - audit-scripts
+      - audit-isolated-toolchains
+    if: ${{ always() && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main'))) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        toolchain:
+          - root
+          - wrangler
+          - cspell
+          - workflow-security
+    env:
+      TOOLCHAIN: ${{ matrix.toolchain }}
+    steps:
+      - name: Checkout trusted npm audit policy
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          path: policy
+          sparse-checkout: |-
+            .github/scripts/check-npm-audit.js
+            .github/npm-audit-allowlist.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: "24"
+      - name: Resolve exact same-run audit artifact
+        id: resolve
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        with:
+          script: |
+            const allowed = new Set(['root', 'wrangler', 'cspell', 'workflow-security']);
+            const toolchain = process.env.TOOLCHAIN;
+            if (!allowed.has(toolchain))
+                throw new Error('Unknown audit toolchain.');
+            const name = 'npm-audit-' + toolchain + '-' + process.env.GITHUB_RUN_ID + '-' + process.env.GITHUB_RUN_ATTEMPT;
+            const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
+                owner: context.repo.owner, repo: context.repo.repo, run_id: Number(process.env.GITHUB_RUN_ID), per_page: 100,
+            });
+            const matches = artifacts.filter((artifact) => artifact.name === name && !artifact.expired);
+            if (!matches.length) {
+                core.warning('No raw audit report was produced for ' + toolchain + '; SARIF upload is skipped.');
+                return;
+            }
+            if (matches.length !== 1 || !Number.isSafeInteger(matches[0].id) || matches[0].size_in_bytes > 8 * 1024 * 1024) {
+                throw new Error('Raw audit artifact is ambiguous or exceeds the size limit.');
+            }
+            core.setOutput('artifact_id', String(matches[0].id));
+      - name: Download raw audit data
+        if: ${{ steps.resolve.outputs.artifact_id != '' }}
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          artifact-ids: ${{ steps.resolve.outputs.artifact_id }}
+          path: audit-report
+      - name: Validate data and generate SARIF with trusted code
+        if: ${{ steps.resolve.outputs.artifact_id != '' }}
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        with:
+          script: |
+            const fs = require('node:fs');
+            const path = require('node:path');
+            const directory = path.join(process.env.GITHUB_WORKSPACE, 'audit-report');
+            const directoryStat = fs.lstatSync(directory);
+            if (!directoryStat.isDirectory() || directoryStat.isSymbolicLink())
+                throw new Error('Invalid raw report directory.');
+            const entries = fs.readdirSync(directory, { withFileTypes: true });
+            if (entries.length !== 1 || entries[0].name !== 'npm-audit.json')
+                throw new Error('Expected exactly one raw npm-audit.json report.');
+            const input = path.join(directory, 'npm-audit.json');
+            const stat = fs.lstatSync(input);
+            if (!stat.isFile() || stat.isSymbolicLink() || stat.nlink !== 1 || stat.size < 2 || stat.size > 8 * 1024 * 1024)
+                throw new Error('Invalid or oversized raw npm audit report.');
+            const report = JSON.parse(fs.readFileSync(input, 'utf8'));
+            const { createSarif } = require(path.join(process.env.GITHUB_WORKSPACE, 'policy/.github/scripts/check-npm-audit.js'));
+            const allowed = new Set(['root', 'wrangler', 'cspell', 'workflow-security']);
+            const toolchain = process.env.TOOLCHAIN;
+            if (!allowed.has(toolchain))
+                throw new Error('Unknown audit toolchain.');
+            const lockfile = toolchain === 'root' ? 'package-lock.json' : '.github/workflows/' + toolchain + '/package-lock.json';
+            const sarif = createSarif(report, lockfile);
+            fs.writeFileSync(path.join(process.env.GITHUB_WORKSPACE, 'npm-audit.sarif'), JSON.stringify(sarif));
+      - name: Upload npm audit SARIF
+        if: ${{ steps.resolve.outputs.artifact_id != '' }}
+        uses: github/codeql-action/upload-sarif@5595ccaf912efad79be6eef63a5619ff05969be3 # v4
+        with:
+          sarif_file: npm-audit.sarif
+          category: npm-audit-${{ matrix.toolchain }}
+          checkout_path: ${{ github.workspace }}/policy
+          ref: ${{ github.ref }}
+          sha: ${{ github.sha }}

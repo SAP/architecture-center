@@ -1,51 +1,26 @@
+# Grammar runs with a read-only token. LanguageTool writes local diagnostics;
+# the trusted workflow_run PR-comment job publishes escaped advisory findings.
 name: Check Grammar
-
-# Grammar / prose linting for docs and news, complementing the cspell spell check.
-# Runs LanguageTool (bundled inside the reviewdog action's Docker image — no external
-# API calls) and posts findings as inline review comments on the PR's changed lines.
-#
-# Rollout notes:
-# - Non-blocking by design: the action never passes reviewdog's -fail-on-error flag
-#   (and exposes no input for it), so reviewdog exits 0 regardless of findings. The
-#   step also carries continue-on-error so a fork read-only token or a server hiccup
-#   can't turn the check red. Consequence: this action cannot be made a hard merge
-#   gate — switching `level` to error only relabels comment severity, not pass/fail.
-# - Spelling stays owned by cspell: disabled_categories keeps TYPOS disabled so
-#   LanguageTool never re-flags SAP product names already allowed in .cspell/.
-# - Language: en-US only. The action checks a SINGLE language per request; with
-#   spelling (TYPOS) disabled the dialects differ little, so one locale suffices
-#   and avoids near-duplicate findings across locales.
-# - .mdx is intentionally excluded for now — JSX/import lines are the biggest source
-#   of false positives and no rule-disabling fully fixes them. Add it once tuned.
-# - Tuning loop: when a rule produces false positives on a real PR, append its id to
-#   `disabled_rules` below (comma-separated, no spaces).
-# - Scope: LanguageTool scans every tracked docs/news .md each run; reviewdog restricts
-#   the review comments to lines changed in the PR.
-# - Fork PRs: GitHub issues a read-only token, so review comments can't be posted on
-#   external fork PRs — the suggestions appear in the Actions run log instead.
-#   Core-branch PRs get the inline review comments.
-
 on:
   pull_request:
-    branches: [dev]
+    branches:
+      - dev
     paths:
-      - 'docs/**/*.md'
-      - 'news/**/*.md'
-      - '.github/workflows/check-grammar.yml'
-      - '.github/actions/changed-files/action.yml'
+      - docs/**/*.md
+      - news/**/*.md
+      - .github/workflows/check-grammar.yml
+      - .github/actions/changed-files/action.yml
   push:
-    branches: [dev]
+    branches:
+      - dev
     paths:
-      - 'docs/**/*.md'
-      - 'news/**/*.md'
-      - '.github/workflows/check-grammar.yml'
-      - '.github/actions/changed-files/action.yml'
-
+      - docs/**/*.md
+      - news/**/*.md
+      - .github/workflows/check-grammar.yml
+      - .github/actions/changed-files/action.yml
 permissions: {}
-
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-
 jobs:
   check-grammar:
     name: Check Grammar
@@ -53,42 +28,48 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
-      pull-requests: write # reviewdog posts findings as inline PR review comments (github-pr-review)
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          fetch-depth: 0 # need history to diff the PR base / previous commit
+          fetch-depth: 0
           persist-credentials: false
-
-      # Scope to the Markdown changed on this PR / push to dev (shared logic).
-      # reviewdog scans with its own patterns below; this keeps the changed-files
-      # contract uniform across checks and feeds the job summary.
-      - name: Collect changed files
+      - name: Collect changed Markdown files
         id: changed
-        uses: ./.github/actions/changed-files
-        with:
-          pathspec: docs news
-          filter-regex: '\.md$'
-
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          all="${RUNNER_TEMP}/grammar-all.txt"
+          matched="${RUNNER_TEMP}/grammar-changed.txt"
+          if [ "${EVENT_NAME}" = "pull_request" ]; then
+            git diff --name-only -z --diff-filter=AMR "${BASE_SHA}" "${HEAD_SHA}" -- docs news > "${all}"
+          elif [ -z "${BASE_SHA}" ] || [ "${BASE_SHA}" = "0000000000000000000000000000000000000000" ]; then
+            git diff-tree --root --name-only -r -z --diff-filter=AMR "${HEAD_SHA}" -- docs news > "${all}"
+          else
+            git diff --name-only -z --diff-filter=AMR "${BASE_SHA}" "${HEAD_SHA}" -- docs news > "${all}"
+          fi
+          : > "${matched}"
+          while IFS= read -r -d "" file; do
+            if [[ "${file}" == docs/*.md || "${file}" == news/*.md ]]; then printf "%s\0" "${file}" >> "${matched}"; fi
+          done < "${all}"
+          echo "files-file=${matched}" >> "${GITHUB_OUTPUT}"
+          if [ -s "${matched}" ]; then echo "any=true" >> "${GITHUB_OUTPUT}"; else echo "any=false" >> "${GITHUB_OUTPUT}"; fi
       - name: Grammar check Markdown files
-        continue-on-error: true # keep the check non-blocking (fork read-only token, server hiccups)
+        continue-on-error: true
         uses: reviewdog/action-languagetool@afd06e9b0f782c9562c92efffb66a49c09b2b4f4 # v1.23.0
         with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          reporter: github-pr-review
+          github_token: ""
+          reporter: local
           level: warning
           patterns: docs/**/*.md news/**/*.md
           language: en-US
-          # Give the bundled LanguageTool server time to boot (default is 3s).
-          wait_server_startup_duration: '15'
-          # TYPOS = spelling (owned by cspell); TYPOGRAPHY = curly quotes/dashes/arrows (noisy on code).
+          wait_server_startup_duration: "15"
           disabled_categories: TYPOS,TYPOGRAPHY
-          # Markdown-noise rules. Append ids here as false positives show up during tuning.
           disabled_rules: WHITESPACE_RULE,EN_QUOTES,DASH_RULE,WORD_CONTAINS_UNDERSCORE,UPPERCASE_SENTENCE_START,ARROWS,COMMA_PARENTHESIS_WHITESPACE,UNLIKELY_OPENING_PUNCTUATION,SENTENCE_WHITESPACE,CURRENCY,EN_UNPAIRED_BRACKETS,PHRASE_REPETITION,PUNCTUATION_PARAGRAPH_END,METRIC_UNITS_EN_US,ENGLISH_WORD_REPEAT_BEGINNING_RULE
-
-      # reviewdog writes no job summary, so add one here. Non-blocking (if: always())
-      # and runs regardless of the grammar step's outcome.
       - name: Job summary
         if: always()
         shell: bash
@@ -100,7 +81,7 @@ jobs:
           {
             echo "## Grammar check"
             echo ""
-            echo "LanguageTool (en-US) scanned the changed docs/news Markdown for grammar and prose issues. Findings post as non-blocking inline review comments on the PR's changed lines; this check never fails the build."
+            echo "LanguageTool (en-US) scanned docs/news Markdown for grammar and prose issues. Findings are advisory local diagnostics. The trusted PR-comment workflow limits suggestions to PR changes without exposing a write token to the grammar job."
             echo ""
             echo "Changed Markdown files in scope: ${#FILES[@]}"
             echo ""

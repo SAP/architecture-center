@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
 const { tmpdir } = require('node:os');
-const { delimiter, join } = require('node:path');
+const { delimiter, join, relative, resolve } = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { createSarif, evaluateAudit, validateAuditReport } = require('./check-npm-audit');
 
@@ -259,7 +259,7 @@ function isolatedWorkflowAudit(t, { toolchain, audit, npmStatus, missingLockfile
     const workflow = readFileSync(join(__dirname, '../workflows/security-audit.yml'), 'utf8');
     const job = workflow.split('  audit-isolated-toolchains:\n')[1]?.split('\n  audit-workflows:')[0];
     assert.ok(job, 'Missing isolated dependency audit job.');
-    const step = job.split('      - name: Run and enforce isolated npm audit\n')[1]?.split('      - name: Upload isolated npm audit SARIF')[0];
+    const step = job.split('      - name: Run and enforce isolated npm audit\n')[1]?.split('      - name: Upload raw npm audit report')[0];
     const run = step?.split('        run: |\n')[1];
     assert.ok(run, 'Missing isolated dependency audit shell command.');
     const script = run.split('\n').filter((line) => line.startsWith('          ')).map((line) => line.slice(10)).join('\n');
@@ -267,27 +267,39 @@ function isolatedWorkflowAudit(t, { toolchain, audit, npmStatus, missingLockfile
     const root = mkdtempSync(join(tmpdir(), 'isolated-audit-workflow-test-'));
     t.after(() => rmSync(root, { recursive: true, force: true }));
     const toolchainDirectory = '.github/workflows/' + toolchain;
-    const scriptsDirectory = join(root, '.github/scripts');
+    const candidateDirectory = join(root, 'candidate');
+    const scriptsDirectory = join(root, 'policy/.github/scripts');
     const bin = join(root, 'bin');
     const calls = join(root, 'npm-calls.json');
+    const runnerTemp = join(root, 'runner-temp');
+    const manifest = { name: 'fixture-' + toolchain, version: '1.0.0', private: true, dependencies: {} };
+    const lockfile = { name: manifest.name, version: manifest.version, lockfileVersion: 3, packages: { '': manifest } };
     mkdirSync(scriptsDirectory, { recursive: true });
     mkdirSync(bin);
-    mkdirSync(join(root, toolchainDirectory), { recursive: true });
-    if (!missingLockfile) writeFileSync(join(root, toolchainDirectory, 'package-lock.json'), '{}');
+    mkdirSync(runnerTemp);
+    mkdirSync(join(candidateDirectory, toolchainDirectory), { recursive: true });
+    writeFileSync(join(candidateDirectory, toolchainDirectory, 'package.json'), JSON.stringify(manifest));
+    if (!missingLockfile) writeFileSync(join(candidateDirectory, toolchainDirectory, 'package-lock.json'), JSON.stringify(lockfile));
+    writeFileSync(join(candidateDirectory, '.npmrc'), 'registry=https://attacker.invalid\naudit=false\n');
+    writeFileSync(join(candidateDirectory, toolchainDirectory, '.npmrc'), 'registry=https://attacker.invalid\naudit=false\n');
     copyFileSync(join(__dirname, 'check-npm-audit.js'), join(scriptsDirectory, 'check-npm-audit.js'));
-    writeFileSync(join(root, '.github/npm-audit-allowlist.json'), JSON.stringify({ advisories: {} }));
+    writeFileSync(join(root, 'policy/.github/npm-audit-allowlist.json'), JSON.stringify({ advisories: {} }));
     writeFileSync(join(bin, 'npm'), '#!' + process.execPath + '\n'
-        + 'require("node:fs").writeFileSync(process.env.AUDIT_CALLS, JSON.stringify(process.argv.slice(2)));\n'
+        + 'const fs = require("node:fs"), path = require("node:path");\n'
+        + 'const args = process.argv.slice(2), prefix = path.resolve(args[args.indexOf("--prefix") + 1]);\n'
+        + 'fs.writeFileSync(process.env.AUDIT_CALLS, JSON.stringify({ args, prefix, cwd: process.cwd(), files: fs.readdirSync(prefix).sort(), manifest: JSON.parse(fs.readFileSync(path.join(prefix, "package.json"), "utf8")), lockfile: JSON.parse(fs.readFileSync(path.join(prefix, "package-lock.json"), "utf8")), hasNpmrc: fs.existsSync(path.join(prefix, ".npmrc")) }));\n'
         + 'process.stdout.write(process.env.AUDIT_RESPONSE);\n'
         + 'process.exit(Number(process.env.AUDIT_STATUS));\n', { mode: 0o755 });
     const result = spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', script], {
-        cwd: root,
+        cwd: candidateDirectory,
         encoding: 'utf8',
         timeout: 10000,
         env: {
             ...process.env,
             PATH: bin + delimiter + process.env.PATH,
             TOOLCHAIN_DIRECTORY: toolchainDirectory,
+            GITHUB_WORKSPACE: root,
+            RUNNER_TEMP: runnerTemp,
             AUDIT_CALLS: calls,
             AUDIT_RESPONSE: typeof audit === 'string' ? audit : JSON.stringify(audit),
             AUDIT_STATUS: String(npmStatus),
@@ -296,8 +308,18 @@ function isolatedWorkflowAudit(t, { toolchain, audit, npmStatus, missingLockfile
     assert.ifError(result.error);
     assert.equal(result.signal, null);
     if (missingLockfile) assert.equal(existsSync(calls), false, 'Do not audit another tree if this lockfile is missing.');
-    else assert.deepEqual(JSON.parse(readFileSync(calls, 'utf8')), ['audit', '--prefix', toolchainDirectory, '--json']);
-    const sarifPath = join(root, 'npm-audit.sarif');
+    else {
+        const observed = JSON.parse(readFileSync(calls, 'utf8'));
+        assert.deepEqual(observed.args, ['audit', '--prefix', observed.prefix, '--userconfig=/dev/null', '--registry=https://registry.npmjs.org', '--json']);
+        assert.ok(relative(resolve(candidateDirectory), observed.prefix).startsWith('..'), 'Audit prefix must be outside the candidate checkout.');
+        assert.ok(observed.prefix.startsWith(join(runnerTemp, 'npm-audit-isolated.')));
+        assert.deepEqual(observed.files, ['package-lock.json', 'package.json']);
+        assert.deepEqual(observed.manifest, manifest);
+        assert.deepEqual(observed.lockfile, lockfile);
+        assert.equal(observed.hasNpmrc, false, 'Candidate npm configuration must not be copied into the audited tree.');
+        assert.equal(existsSync(observed.prefix), false, 'The audit-only metadata directory must be cleaned up.');
+    }
+    const sarifPath = join(candidateDirectory, 'npm-audit.sarif');
     return { result, sarif: existsSync(sarifPath) ? JSON.parse(readFileSync(sarifPath, 'utf8')) : null };
 }
 

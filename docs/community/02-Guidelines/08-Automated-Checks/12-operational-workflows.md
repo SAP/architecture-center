@@ -54,10 +54,10 @@ The `deploy-to-cloudflare.yml` workflow is the one that updates the public produ
 
 - fetches contributor details from the GitHub API,
 - exports the Draw.io diagrams to SVG (and caches them to speed up later runs),
-- builds the site with the backend environment configuration, and
+- builds the site with public backend configuration from repository variables, and
 - rewrites Draw.io links to their hashed URLs.
 
-The finished build is then published to Cloudflare Pages. For how diagrams are authored and exported, see the [diagramming guide](../06-diagrams.md).
+The finished build is uploaded with a manifest. Deployment selects the exact artifact, verifies every file hash and the static-site structure, and rejects missing/extra content, symlinks, or unexpected Pages worker content. Only the deploy job references the production environment; credentials are passed after verification and a check against current main. Deliberate rollback uses a reviewed revert PR to main. For how diagrams are authored and exported, see the [diagramming guide](../06-diagrams.md).
 
 ### Deploy to GitHub Pages (manual)
 
@@ -93,7 +93,7 @@ The `scorecard.yml` workflow runs the [OpenSSF Scorecard](https://github.com/oss
 The `security-audit.yml` workflow runs when a pull request to `dev` or `main` changes dependencies, audit policy files, workflow files, or local action metadata. Its path filters also include the scanner scripts and files under `.github/actions/`. It runs weekly and can be started manually. It bundles several checks:
 
 - **Audit npm scripts**: inspects `package.json` for dangerous lifecycle hooks (such as `preinstall`, `postinstall`, `prepare`) and suspicious command patterns, and flags scripts that pull in and execute code.
-- **npm audit**: runs [`npm audit`](https://docs.npmjs.com/cli/commands/npm-audit), rejects registry or parser failures, and fails for new high or critical advisories. A known advisory can be accepted temporarily only through the checked-in allowlist with an expiry date. Valid results are uploaded to the code-scanning dashboard even when the policy step fails. On a pull request from a fork the dashboard upload is skipped (the token is read-only), but the audit output and job summary still appear.
+- **npm audit**: runs with read-only permissions and rejects registry or parser failures and new high/critical advisories. Enforcement uses the base-branch script and expiring allowlist, so a candidate exception cannot waive it before review. A fresh publisher validates raw data and regenerates SARIF for the code-scanning dashboard. Forks retain logs and summaries while dashboard upload is skipped. Proposed policy tests are separate and read-only.
 - **Audit workflows**: lints every workflow with [actionlint](https://github.com/rhysd/actionlint). Workflow security policy enforcement runs in the separate Workflow Security workflow described below.
 - **Dependency Review**: on pull requests, uses [GitHub's dependency-review action](https://github.com/actions/dependency-review-action) to block newly introduced dependencies that carry high-severity vulnerabilities or disallowed (strong copyleft) licenses.
 
@@ -112,11 +112,9 @@ During the initial rollout, a base branch may not contain the scanner yet. In th
 
 Changes to the workflow that selects the policy still need maintainer review. The `Workflow Security` check is intended to become required on `dev` after the implementation has been merged and its check has been verified; a workflow file alone does not change repository merge protections.
 
-The prepared configuration is `.github/workflow-security-dev-ruleset.json`. It adds a separate `dev` ruleset requiring the `Workflow Security` check from GitHub Actions. It does not replace existing required checks or modify `main`. Activate it after the workflow is available on `dev` and a pull request, including a content-only change, has produced the expected check:
+After the workflow is available on `dev` and a pull request, including a content-only change, has produced the expected check, add a separate `dev` ruleset requiring `Workflow Security` from GitHub Actions. Retain the existing required checks. The settings payloads and rollout records are maintained outside the source repository.
 
-```bash
-gh api --method POST repos/SAP/architecture-center/rulesets --input .github/workflow-security-dev-ruleset.json
-```
+An administrator can create this rule in [Settings → Rules → Rulesets](https://github.com/SAP/architecture-center/settings/rules). Target the `dev` branch and select `Workflow Security` from GitHub Actions as a required status check.
 
 Keep the returned ruleset ID for subsequent configuration changes or removal. Enabling this rule before the workflow has been deployed would leave pull requests waiting for a check that cannot run. The policy/test jobs use read-only tokens, but the `pull_request` event still takes the calling workflow definition from the proposed change; enforced maintainer review of workflow-definition changes remains necessary.
 

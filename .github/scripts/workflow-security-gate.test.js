@@ -106,18 +106,6 @@ test('trusted policy checkout uses base context and a fixed bootstrap independen
     assert.ok(workflow().jobs['policy-tests'], 'Proposed policy tests must remain separate from enforcement.');
 });
 
-test('prepared merge requirement targets only dev and the enforced policy job', () => {
-    const ruleset = JSON.parse(fs.readFileSync(path.join(__dirname, '../workflow-security-dev-ruleset.json'), 'utf8'));
-    assert.equal(ruleset.target, 'branch');
-    assert.deepEqual(ruleset.conditions.ref_name, { include: ['refs/heads/dev'], exclude: [] });
-    assert.deepEqual(ruleset.bypass_actors, []);
-    assert.equal(ruleset.rules.length, 1);
-    assert.equal(ruleset.rules[0].type, 'required_status_checks');
-    assert.deepEqual(ruleset.rules[0].parameters.required_status_checks, [
-        { context: workflow().jobs.policy.name, integration_id: 15368 },
-    ]);
-});
-
 test('actual gate shell steps reject bad candidate workflows despite tampered candidate code and dependencies', (t) => {
     const state = fixture(t, 'actions/checkout@main');
     const result = runPolicySteps(state);

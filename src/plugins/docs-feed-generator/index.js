@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const matter = require('gray-matter');
+const { parseYamlFrontMatter } = require('../../_scripts/_yaml-frontmatter');
 const glob = require('glob');
 const { Feed } = require('feed');
 
@@ -81,7 +81,7 @@ module.exports = function (context) {
           if (!fm.slug) continue;
 
           const sourcePath = path.join(siteDir, source.replace(/^@site\//, ''));
-          const { content } = matter(fs.readFileSync(sourcePath, 'utf8'));
+          const { content } = parseYamlFrontMatter(fs.readFileSync(sourcePath, 'utf8'));
           // Guard against an unparseable last_update.date: an Invalid Date would
           // not throw here but would crash feed.atom1()/rss2() below (outside this
           // try/catch) via toISOString(), aborting the whole build.

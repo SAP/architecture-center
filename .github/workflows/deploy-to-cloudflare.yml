@@ -23,7 +23,10 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-    environment: cloudflare
+    outputs:
+      artifact-id: ${{ steps.build_artifact.outputs.artifact-id }}
+      artifact-digest: ${{ steps.build_artifact.outputs.artifact-digest }}
+      manifest-sha256: ${{ steps.manifest.outputs.manifest-sha256 }}
     env:
       BACKEND_API_URL: ${{ vars.SAP_AUTH_BACKEND_BASE_URL }}
       EXPRESS_BACKEND_URL: ${{ vars.QUICKSTART_CAP_PORT_BACKEND_BASE_URL }}
@@ -65,11 +68,20 @@ jobs:
       - name: Update drawio links with hashed URLs
         run: node src/_scripts/_update-drawio-links.js
 
+      - name: Create static site manifest
+        id: manifest
+        run: node .github/scripts/check-deployment-artifact.js create build deployment-manifest.json
+
       - name: Upload Build Artifact
+        id: build_artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: build
-          path: build
+          path: |
+            build/
+            deployment-manifest.json
+          if-no-files-found: error
+          include-hidden-files: true
           # disable compression to decrease upload time of larger artifacts
           compression-level: 0
 
@@ -83,11 +95,14 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Check out Wrangler toolchain lockfile
+      - name: Check out deployment helpers and Wrangler lockfile
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # Only the isolated, hash-pinned Wrangler install is needed here.
-          sparse-checkout: .github/workflows/wrangler
+          # Deployment helpers and the isolated, hash-pinned Wrangler install.
+          sparse-checkout: |
+            .github/workflows/wrangler
+            .github/scripts/check-deployment-artifact.js
+            .github/scripts/check-deployment-freshness.js
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
@@ -99,20 +114,46 @@ jobs:
         shell: bash
         # Install the whole Wrangler dependency tree from the committed lockfile
         # under .github/workflows/wrangler/ rather than resolving it fresh from
-        # the registry at deploy time, while the Cloudflare production token is
-        # in scope. Kept in its own lockfile so the root dependency tree and
-        # local dev are unaffected (same pattern as .github/workflows/cspell/).
+        # the registry at deploy time. Production credentials are injected only
+        # after artifact and freshness checks. Its own lockfile leaves the root
+        # dependency tree and local dev unaffected (like .github/workflows/cspell/).
         # Pinned-Dependencies only credits `npm ci` against a committed lockfile.
         run: |
           npm ci --ignore-scripts --prefix .github/workflows/wrangler
           # Expose the locally installed wrangler binary to subsequent steps.
           echo "${GITHUB_WORKSPACE}/.github/workflows/wrangler/node_modules/.bin" >> "$GITHUB_PATH"
 
-      - name: Download Build Artifact
+      - name: Validate build artifact reference
+        env:
+          BUILD_ARTIFACT_ID: ${{ needs.build.outputs.artifact-id }}
+          BUILD_ARTIFACT_DIGEST: ${{ needs.build.outputs.artifact-digest }}
+          BUILD_MANIFEST_DIGEST: ${{ needs.build.outputs.manifest-sha256 }}
+        run: node .github/scripts/check-deployment-artifact.js validate-reference
+
+      - name: Download exact Build Artifact
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          name: build
-          path: build
+          artifact-ids: ${{ needs.build.outputs.artifact-id }}
+          path: ${{ runner.temp }}/deployment-artifact
+
+      - name: Verify static site artifact
+        env:
+          BUILD_MANIFEST_DIGEST: ${{ needs.build.outputs.manifest-sha256 }}
+          DEPLOYMENT_ARTIFACT_DIR: ${{ runner.temp }}/deployment-artifact
+        run: |
+          # download-artifact only warns on archive digest mismatch. The trusted
+          # build-job manifest digest instead authenticates the manifest and each
+          # extracted file, with missing/extra files and static-site violations
+          # failing closed. artifact-digest records the ZIP digest for auditing;
+          # it is not compared to a directory hash.
+          node .github/scripts/check-deployment-artifact.js verify "$DEPLOYMENT_ARTIFACT_DIR"
+          test ! -e build && test ! -L build
+          mv "$DEPLOYMENT_ARTIFACT_DIR/build" ./build
+
+      - name: Check production commit freshness
+        run: node .github/scripts/check-deployment-freshness.js
+        # Roll back deliberately with a reviewed revert PR to main, then deploy
+        # that current main commit. Re-running a stale build is rejected.
 
       - name: Deploy to Cloudflare (Pages)
         env:

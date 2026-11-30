@@ -157,6 +157,20 @@ test('Docusaurus parsing preserves metadata outside reference architecture docum
     assert.equal(result, parsed);
 });
 
+test('Docusaurus rejects executable front matter before invoking the default parser', async () => {
+    for (const filePath of ['/checkout/docs/ref-arch/RA0001/readme.md', '/checkout/docs/community/readme.md', '/checkout/news/post.md', '/checkout/src/pages/page.mdx']) {
+        for (const language of ['js', 'javascript', 'json', 'toml']) {
+            let parserCalled = false;
+            await assert.rejects(parseDocumentFrontMatter({
+                filePath,
+                fileContent: ['---' + language, 'title: untrusted', '---', 'Body'].join('\n'),
+                defaultParseFrontMatter: async () => { parserCalled = true; return { frontMatter: {}, content: '' }; },
+            }), /only YAML is allowed/);
+            assert.equal(parserCalled, false);
+        }
+    }
+});
+
 test('the closest child readme governs, with a parent fallback only when the child readme is missing', (t) => {
     const { diagram, readme } = fixture(t);
     const source = diagram('RA0001/child');

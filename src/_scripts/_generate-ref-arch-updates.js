@@ -13,7 +13,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const matter = require('gray-matter');
+const { parseYamlFrontMatter } = require('./_yaml-frontmatter');
 const { normalizeDocumentFrontMatter } = require('./_drawio-asset-id');
 const glob = require('glob');
 
@@ -45,7 +45,7 @@ for (const abs of files) {
         if (rel.includes('/ref-arch/RA0000/')) continue;
 
         const content = fs.readFileSync(abs, 'utf8');
-        const fm = normalizeDocumentFrontMatter(matter(content).data, content);
+        const fm = normalizeDocumentFrontMatter(parseYamlFrontMatter(content).data, content);
         const tags = Array.isArray(fm.tags) ? fm.tags : [];
 
         // Same exclusions as the feed: need a date; skip drafts, unlisted,

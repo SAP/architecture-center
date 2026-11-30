@@ -85,7 +85,7 @@ jobs:
 
       - name: Test proposed workflow policy
         shell: bash
-        run: node --test .github/scripts/check-workflow-security.test.js .github/scripts/check-workflow-patterns.test.js .github/scripts/workflow-security-gate.test.js
+        run: node --test .github/scripts/*.test.js
 
       - name: Validate workflows with the proposed policy
         shell: bash

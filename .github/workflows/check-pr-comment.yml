@@ -1,10 +1,6 @@
+# Writes only from trusted default-branch code. PR content, annotations,
+# artifacts, and grammar logs are bounded data; no PR source code is checked out.
 name: PR Check Comment
-# Aggregates the content checks' findings into ONE sticky PR comment, grouped by
-# check. Runs via workflow_run (base-repo context) so it can comment on fork PRs
-# without exposing a writable token to PR code: it NEVER checks out PR content and
-# only reads data (check-run annotations + one artifact). Rebuilds the whole comment
-# on every trigger, so it is idempotent and safe against overlapping check completions.
-
 on:
   workflow_run:
     workflows:
@@ -19,15 +15,13 @@ on:
       - Check External Links
       - Check Spelling
       - Check Typos
-    types: [completed]
-
+      - Check Grammar
+    types:
+      - completed
 permissions: {}
-
 concurrency:
-  # Serialize per PR source so overlapping check completions don't corrupt the comment.
   group: ${{ format('pr-check-comment-{0}-{1}', github.event.workflow_run.head_repository.full_name, github.event.workflow_run.head_branch) }}
   cancel-in-progress: false
-
 jobs:
   comment:
     if: github.event.workflow_run.event == 'pull_request'
@@ -39,7 +33,15 @@ jobs:
       actions: read
       contents: read
     steps:
-      - name: Resolve PR and locate ext-links artifact
+      - name: Checkout trusted reporting helper
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: trusted-reporting
+          sparse-checkout: .github/scripts/pr-check-reporting.js
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Resolve PR and locate report runs
         id: resolve
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         with:
@@ -48,7 +50,6 @@ jobs:
             const headBranch = context.payload.workflow_run.head_branch;
             const headRepo = context.payload.workflow_run.head_repository.full_name;
             const headOwner = headRepo.split('/')[0];
-
             // Resolve the PR by its head ref (owner:branch). listPullRequestsAssociatedWithCommit
             // returns nothing for fork PRs (a fork's head commit is not in the base repo's
             // commit->PR index), which previously left every fork PR with no comment. pulls.list
@@ -56,185 +57,257 @@ jobs:
             // authoritative head sha/ref/repo from the PR object (never on artifact contents), so
             // the cross-PR comment-spoofing guard is preserved.
             const prs = await github.paginate(github.rest.pulls.list, {
-              owner: context.repo.owner, repo: context.repo.repo,
-              state: 'open', head: `${headOwner}:${headBranch}`, per_page: 100,
+                owner: context.repo.owner, repo: context.repo.repo,
+                state: 'open', head: `${headOwner}:${headBranch}`, per_page: 100,
             });
-            const match = prs.find(p =>
-              p.head && p.head.sha === headSha &&
-              p.head.ref === headBranch &&
-              p.head.repo && p.head.repo.full_name === headRepo
-            );
+            const match = prs.find(p => p.head && p.head.sha === headSha &&
+                p.head.ref === headBranch &&
+                p.head.repo && p.head.repo.full_name === headRepo);
             core.setOutput('pr', match ? String(match.number) : '');
-
             // Latest "Check External Links" run for this commit (its findings live in
             // an artifact, not annotations). Validate the run's head branch and
             // repository too: a fork PR can reuse the same public commit SHA, so
             // matching on SHA + workflow name alone would let it smuggle in another
             // run's artifact for this (privileged) comment step.
             const runs = await github.paginate(github.rest.actions.listWorkflowRunsForRepo, {
-              owner: context.repo.owner, repo: context.repo.repo,
-              event: 'pull_request', head_sha: headSha, per_page: 100,
+                owner: context.repo.owner, repo: context.repo.repo,
+                event: 'pull_request', head_sha: headSha, per_page: 100,
             });
             const ext = runs
-              .filter(r =>
-                r.name === 'Check External Links' &&
+                .filter(r => r.name === 'Check External Links' &&
                 r.head_branch === headBranch &&
-                r.head_repository?.full_name === headRepo
-              )
-              .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0];
+                r.head_repository?.full_name === headRepo)
+                .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0];
             core.setOutput('extlinks_run_id', ext ? String(ext.id) : '');
             core.setOutput('head_sha', headSha);
-
+            const grammar = runs.filter(r => r.name === 'Check Grammar' && r.status === 'completed' &&
+                r.head_branch === headBranch && r.head_repository?.full_name === headRepo)
+                .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0];
+            core.setOutput('grammar_run_id', grammar ? String(grammar.id) : '');
+            if (ext && match) {
+                const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
+                    owner: context.repo.owner, repo: context.repo.repo, run_id: ext.id, per_page: 100,
+                });
+                const matches = artifacts.filter(a => a.name === 'pr-findings-ext-links' && !a.expired);
+                if (matches.length === 1 && Number.isSafeInteger(matches[0].id) && matches[0].size_in_bytes <= 1024 * 1024) {
+                    core.setOutput('extlinks_artifact_id', String(matches[0].id));
+                }
+                else if (matches.length) {
+                    core.warning('External-link report is ambiguous or too large; its check-run link will be shown instead.');
+                }
+            }
       - name: Download ext-links findings
-        if: steps.resolve.outputs.pr != '' && steps.resolve.outputs.extlinks_run_id != ''
-        continue-on-error: true # artifact may not exist (check skipped / expired)
+        if: steps.resolve.outputs.pr != '' && steps.resolve.outputs.extlinks_artifact_id != ''
+        continue-on-error: true
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          name: pr-findings-ext-links
           run-id: ${{ steps.resolve.outputs.extlinks_run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: ext-links-findings
-
+          artifact-ids: ${{ steps.resolve.outputs.extlinks_artifact_id }}
       - name: Build and upsert comment
         if: steps.resolve.outputs.pr != ''
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         env:
           PR: ${{ steps.resolve.outputs.pr }}
           HEAD_SHA: ${{ steps.resolve.outputs.head_sha }}
+          GRAMMAR_RUN_ID: ${{ steps.resolve.outputs.grammar_run_id }}
         with:
           script: |
             const fs = require('fs');
+            const path = require('node:path');
+            const { readBoundedReport, fetchJobLog, grammarFindings } = require(path.join(process.env.GITHUB_WORKSPACE, 'trusted-reporting/.github/scripts/pr-check-reporting.js'));
             const prNumber = Number(process.env.PR);
             const headSha = process.env.HEAD_SHA;
-
+            if (!Number.isSafeInteger(prNumber) || prNumber <= 0)
+                throw new Error('Invalid PR number.');
+            const current = (await github.rest.pulls.get({ owner: context.repo.owner, repo: context.repo.repo, pull_number: prNumber })).data;
+            const expected = context.payload.workflow_run;
+            if (current.head?.sha !== headSha || current.head?.ref !== expected.head_branch || current.head?.repo?.full_name !== expected.head_repository.full_name) {
+                core.info('PR changed since this check ran; skipping stale comment.');
+                return;
+            }
             // All content checks surfaced as sections in the one sticky comment.
             const CHECKS = [
-              'Check Internal Links',
-              'Check SEO Front Matter', 'Check Front Matter Properties',
-              'Check Contributor IDs',
-              'Check Reference Architecture IDs',
-              'Check H1 Title',
-              'Check drawio Files', 'Check Orphan Files', 'Check External Links',
-              'Check Spelling', 'Check Typos',
+                'Check Internal Links',
+                'Check SEO Front Matter', 'Check Front Matter Properties',
+                'Check Contributor IDs',
+                'Check Reference Architecture IDs',
+                'Check H1 Title',
+                'Check drawio Files', 'Check Orphan Files', 'Check External Links',
+                'Check Spelling', 'Check Typos', 'Check Grammar',
             ];
             const MAX_BULLETS = 20;
-
+            let grammarAdvisories = 0;
             // Where to send a contributor to understand and resolve each check.
             // Points at the Automated Checks guide in the Community of Practice.
             const DOCS_BASE = 'https://architecture.learning.sap.com/docs/community/automated-checks';
             const DOCS = {
-              'Check Internal Links': 'document-body/internal-links',
-              'Check SEO Front Matter': 'front-matter/seo',
-              'Check Front Matter Properties': 'front-matter/properties',
-              'Check Contributor IDs': 'front-matter/contributor-ids',
-              'Check Reference Architecture IDs': 'front-matter/reference-architecture-ids',
-              'Check H1 Title': 'front-matter/h1-title',
-              'Check drawio Files': 'document-body/drawio-files',
-              'Check Orphan Files': 'document-body/orphan-files',
-              'Check External Links': 'document-body/external-links',
-              'Check Spelling': 'document-body/spelling',
-              'Check Typos': 'document-body/typos',
+                'Check Internal Links': 'document-body/internal-links',
+                'Check SEO Front Matter': 'front-matter/seo',
+                'Check Front Matter Properties': 'front-matter/properties',
+                'Check Contributor IDs': 'front-matter/contributor-ids',
+                'Check Reference Architecture IDs': 'front-matter/reference-architecture-ids',
+                'Check H1 Title': 'front-matter/h1-title',
+                'Check drawio Files': 'document-body/drawio-files',
+                'Check Orphan Files': 'document-body/orphan-files',
+                'Check External Links': 'document-body/external-links',
+                'Check Spelling': 'document-body/spelling',
+                'Check Typos': 'document-body/typos',
+                'Check Grammar': 'document-body/grammar',
             };
-
             // Neutralize untrusted text: HTML-escape and strip HTML-comment markers so
             // attacker-named files / messages can't break the sticky-comment structure.
             // Untrusted text (filenames, messages) is inserted into a Markdown comment.
             // esc() = HTML-escape + neutralize Markdown link/image/emphasis so a crafted
             // path can't inject links/images into the bot comment. escCode() = safe to
             // place inside an inline-code span (kill backtick / newline breakouts).
-            const esc = (s) => String(s)
-              .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-              .replace(/[`*_\[\]()~#|]/g, '\\$&')
-              .replace(/\r?\n/g, ' ');
-            const escCode = (s) => String(s).replace(/`/g, "'").replace(/\r?\n/g, ' ');
-
+            const esc = (s) => String(s).slice(0, 1000)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                .replace(/[`*_\[\]()~#|]/g, '\\$&')
+                .replace(/\r?\n/g, ' ');
+            const escCode = (s) => String(s).slice(0, 500).replace(/`/g, "'").replace(/\r?\n/g, ' ');
             // Latest check run per name for this commit.
             const runs = await github.paginate(github.rest.checks.listForRef, {
-              owner: context.repo.owner, repo: context.repo.repo, ref: headSha, per_page: 100,
+                owner: context.repo.owner, repo: context.repo.repo, ref: headSha, per_page: 100,
             });
             const latest = {};
             for (const cr of runs) {
-              if (!CHECKS.includes(cr.name)) continue;
-              const prev = latest[cr.name];
-              if (!prev || new Date(cr.started_at || 0) > new Date(prev.started_at || 0)) latest[cr.name] = cr;
+                if (!CHECKS.includes(cr.name))
+                    continue;
+                const prev = latest[cr.name];
+                if (!prev || new Date(cr.started_at || 0) > new Date(prev.started_at || 0))
+                    latest[cr.name] = cr;
             }
-
             const icon = (cr) => cr.status !== 'completed' ? '⏳'
-              : (cr.conclusion === 'success' ? '✅' : (cr.conclusion === 'failure' ? '❌' : 'ℹ️'));
-
+                : (cr.conclusion === 'success' ? '✅' : (cr.conclusion === 'failure' ? '❌' : 'ℹ️'));
             const sections = [];
             let totalErrors = 0;
             for (const name of CHECKS) {
-              const cr = latest[name];
-              if (!cr) continue; // check didn't run (paths didn't match) — omit.
-              if (cr.status === 'completed' && cr.conclusion !== 'success') totalErrors++;
-              let body;
-
-              if (name === 'Check External Links') {
-                const p = 'ext-links-findings/out.md';
-                if (cr.status !== 'completed') body = '⏳ Running…';
-                else if (cr.conclusion === 'success') body = '✅ No broken external links.';
-                else if (fs.existsSync(p)) {
-                  // Untrusted (lychee) report: HTML-escape and wrap in <pre> so no
-                  // Markdown/HTML construct in a crafted path or URL can alter the
-                  // comment structure (safer than a ``` fence, which can be escaped).
-                  const raw = fs.readFileSync(p, 'utf8').trim().slice(0, 3000)
-                    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-                  body = '<pre>\n' + raw + '\n</pre>';
-                  totalErrors++;
-                } else body = `❌ Broken links found — see the [check run](${cr.html_url}).`;
-              } else {
-                const ann = await github.paginate(github.rest.checks.listAnnotations, {
-                  owner: context.repo.owner, repo: context.repo.repo, check_run_id: cr.id, per_page: 100,
-                });
-                const errs = ann.filter(a => a.annotation_level === 'failure');
-                if (!errs.length) {
-                  body = cr.status !== 'completed' ? '⏳ Running…'
-                    : (cr.conclusion === 'success' ? '✅ No issues.' : `${icon(cr)} ${esc(cr.conclusion || 'see check run')}. See the [check run](${cr.html_url}).`);
-                } else {
-                  totalErrors += errs.length;
-                  const bullets = errs.slice(0, MAX_BULLETS).map(a => {
-                    const loc = a.path + (a.start_line > 0 ? `:${a.start_line}` : '');
-                    return `- \`${escCode(loc)}\` — ${esc(a.message)}`;
-                  });
-                  if (errs.length > MAX_BULLETS) bullets.push(`- …and ${errs.length - MAX_BULLETS} more`);
-                  body = bullets.join('\n');
+                const cr = latest[name];
+                if (!cr)
+                    continue; // check didn't run (paths didn't match) — omit.
+                if (name !== 'Check Grammar' && cr.status === 'completed' && cr.conclusion !== 'success')
+                    totalErrors++;
+                let body;
+                if (name === 'Check Grammar') {
+                    if (cr.status !== 'completed')
+                        body = 'Grammar scan is running; advisory results follow when it completes.';
+                    else {
+                        try {
+                            const runId = Number(process.env.GRAMMAR_RUN_ID);
+                            if (!Number.isSafeInteger(runId) || runId <= 0)
+                                throw new Error('No completed grammar run is available.');
+                            const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
+                                owner: context.repo.owner, repo: context.repo.repo, run_id: runId, per_page: 100,
+                            });
+                            const job = jobs.find(j => j.name === 'Check Grammar' && j.status === 'completed');
+                            if (!job)
+                                throw new Error('No completed grammar job is available.');
+                            const log = await fetchJobLog({ owner: context.repo.owner, repo: context.repo.repo, jobId: job.id, token: core.getInput('github-token', { required: true }) });
+                            const files = await github.paginate(github.rest.pulls.listFiles, {
+                                owner: context.repo.owner, repo: context.repo.repo, pull_number: prNumber, per_page: 100,
+                            });
+                            const report = grammarFindings(log, files, MAX_BULLETS);
+                            grammarAdvisories += report.total;
+                            const bullets = report.findings.map(f => '- ' + String.fromCharCode(96) + escCode(f.path + ':' + f.line + ':' + f.column) + String.fromCharCode(96) + ' — ' + esc(f.message));
+                            if (report.total > MAX_BULLETS)
+                                bullets.push('- …and ' + (report.total - MAX_BULLETS) + ' more');
+                            body = (bullets.length ? bullets.join('\n') : 'No grammar suggestions were reported for the changed lines.') + '\n\nGrammar findings are advisory. [Full grammar log](' + job.html_url + ').';
+                            if (cr.conclusion !== 'success') {
+                                grammarAdvisories++;
+                                body += '\nThe grammar check did not complete successfully; review its full log.';
+                            }
+                        }
+                        catch (error) {
+                            grammarAdvisories++;
+                            core.warning('Grammar report unavailable: ' + error.message);
+                            body = 'Grammar output is unavailable in the summary. See the [check run](' + cr.html_url + '); grammar findings remain advisory.';
+                        }
+                    }
                 }
-              }
-              // When the check is not clean, point the contributor at its guide so
-              // they can understand and fix the finding.
-              const slug = DOCS[name];
-              const failing = cr.status === 'completed' && cr.conclusion !== 'success';
-              const help = slug && failing ? `\n\n📖 [How to fix this](${DOCS_BASE}/${slug})` : '';
-              // Don't prefix a passing check's heading with the green check — only
-              // non-passing checks (failure / running / neutral) get an icon so
-              // problems stand out. The body still states the clean result.
-              const passed = cr.status === 'completed' && cr.conclusion === 'success';
-              const headingPrefix = passed ? '' : `${icon(cr)} `;
-              sections.push(`<!-- check:${name} -->\n### ${headingPrefix}${esc(name)}\n\n${body}${help}\n<!-- /check:${name} -->`);
+                else if (name === 'Check External Links') {
+                    const p = 'ext-links-findings/out.md';
+                    if (cr.status !== 'completed')
+                        body = '⏳ Running…';
+                    else if (cr.conclusion === 'success')
+                        body = '✅ No broken external links.';
+                    else if (fs.existsSync(p)) {
+                        try {
+                            const raw = readBoundedReport(p).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                            body = '<pre>\n' + raw + '\n</pre>';
+                        }
+                        catch (error) {
+                            core.warning('External-link report rejected: ' + error.message);
+                            body = 'External-link output is unavailable in the summary. See the [check run](' + cr.html_url + ').';
+                        }
+                        totalErrors++;
+                    }
+                    else
+                        body = 'Broken links found — see the [check run](' + cr.html_url + ').';
+                }
+                else {
+                    const ann = await github.paginate(github.rest.checks.listAnnotations, {
+                        owner: context.repo.owner, repo: context.repo.repo, check_run_id: cr.id, per_page: 100,
+                    });
+                    const errs = ann.filter(a => a.annotation_level === 'failure');
+                    if (!errs.length) {
+                        body = cr.status !== 'completed' ? '⏳ Running…'
+                            : (cr.conclusion === 'success' ? '✅ No issues.' : `${icon(cr)} ${esc(cr.conclusion || 'see check run')}. See the [check run](${cr.html_url}).`);
+                    }
+                    else {
+                        totalErrors += errs.length;
+                        const bullets = errs.slice(0, MAX_BULLETS).map(a => {
+                            const loc = a.path + (a.start_line > 0 ? `:${a.start_line}` : '');
+                            return `- \`${escCode(loc)}\` — ${esc(a.message)}`;
+                        });
+                        if (errs.length > MAX_BULLETS)
+                            bullets.push(`- …and ${errs.length - MAX_BULLETS} more`);
+                        body = bullets.join('\n');
+                    }
+                }
+                // When the check is not clean, point the contributor at its guide so
+                // they can understand and fix the finding.
+                const slug = DOCS[name];
+                const failing = cr.status === 'completed' && cr.conclusion !== 'success';
+                const help = slug && failing ? `\n\n📖 [How to fix this](${DOCS_BASE}/${slug})` : '';
+                // Don't prefix a passing check's heading with the green check — only
+                // non-passing checks (failure / running / neutral) get an icon so
+                // problems stand out. The body still states the clean result.
+                const passed = cr.status === 'completed' && cr.conclusion === 'success';
+                const headingPrefix = passed ? '' : `${icon(cr)} `;
+                sections.push(`<!-- check:${name} -->\n### ${headingPrefix}${esc(name)}\n\n${body}${help}\n<!-- /check:${name} -->`);
             }
-
             const marker = '<!-- pr-check-summary -->';
             const header = `${marker}\n## 🔎 Content check results\n\n` +
-              (sections.length
-                ? (totalErrors ? `Found issues in the checks below. Each section links to how to fix it.` : `All content checks that ran are clean. ✅`)
-                : `_No content checks ran for this PR._`) +
-              `\n\n<sub>📖 New to these checks? See the [Automated Checks guide](${DOCS_BASE}) in the Community of Practice.</sub>`;
+                (sections.length
+                    ? (grammarAdvisories && !totalErrors ? 'Blocking checks that ran are clean; advisory grammar output appears below.' : totalErrors ? `Found issues in the checks below. Each section links to how to fix it.` : `All content checks that ran are clean. ✅`)
+                    : `_No content checks ran for this PR._`) +
+                `\n\n<sub>📖 New to these checks? See the [Automated Checks guide](${DOCS_BASE}) in the Community of Practice.</sub>`;
             const footer = `\n\n<sub>Updated ${new Date().toISOString()} for commit ${headSha.slice(0, 7)}. Fills in as checks finish.</sub>`;
-            const commentBody = `${header}\n\n${sections.join('\n\n')}${footer}`;
-
+            const selected = [];
+            let commentBytes = Buffer.byteLength(header + footer) + 8;
+            for (const section of sections) {
+                const bytes = Buffer.byteLength(section) + 2;
+                if (commentBytes + bytes > 58000) {
+                    selected.push('Additional findings omitted from this comment; see the check runs for full output.');
+                    break;
+                }
+                selected.push(section);
+                commentBytes += bytes;
+            }
+            const commentBody = header + '\n\n' + selected.join('\n\n') + footer;
             const comments = await github.paginate(github.rest.issues.listComments, {
-              owner: context.repo.owner, repo: context.repo.repo, issue_number: prNumber, per_page: 100,
+                owner: context.repo.owner, repo: context.repo.repo, issue_number: prNumber, per_page: 100,
             });
-            const existing = comments.find(c =>
-              c.user?.login === 'github-actions[bot]' && c.body?.includes(marker)
-            );
+            const existing = comments.find(c => c.user?.login === 'github-actions[bot]' && c.body?.includes(marker));
             if (existing) {
-              await github.rest.issues.updateComment({
-                owner: context.repo.owner, repo: context.repo.repo, comment_id: existing.id, body: commentBody,
-              });
-            } else {
-              await github.rest.issues.createComment({
-                owner: context.repo.owner, repo: context.repo.repo, issue_number: prNumber, body: commentBody,
-              });
+                await github.rest.issues.updateComment({
+                    owner: context.repo.owner, repo: context.repo.repo, comment_id: existing.id, body: commentBody,
+                });
+            }
+            else {
+                await github.rest.issues.createComment({
+                    owner: context.repo.owner, repo: context.repo.repo, issue_number: prNumber, body: commentBody,
+                });
             }
