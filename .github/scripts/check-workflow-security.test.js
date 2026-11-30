@@ -5,6 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { auditWorkflow } = require('./check-workflow-security');
+const YAML = require(path.join(__dirname, '../workflows/workflow-security/node_modules/yaml'));
 
 const SHA = 'a'.repeat(40);
 const checkout = 'actions/checkout@' + SHA;
@@ -22,6 +23,7 @@ function workflow(event = 'pull_request', ref, repository, uses = checkout) {
 }
 
 const rules = (source) => auditWorkflow(source).map((finding) => finding.rule);
+const dockerAction = (image) => ({ runs: { using: 'docker', image } });
 
 test('rejects mutable and short action references, including quoted list entries', () => {
     for (const use of ['actions/checkout@v4', 'actions/checkout@main', 'actions/checkout@abcdef0', 'actions/checkout']) {
@@ -42,6 +44,28 @@ test('enforces pins on reusable workflows and Docker actions', () => {
     assert.deepEqual(rules(reusable('org/repo/.github/workflows/build.yml@' + SHA)), []);
     assert.deepEqual(rules(workflow('push', undefined, undefined, 'docker://alpine:latest')), ['CI-02']);
     assert.deepEqual(rules(workflow('push', undefined, undefined, 'docker://alpine@sha256:' + 'b'.repeat(64))), []);
+});
+
+test('rejects mutable or malformed external images in local Docker action metadata', () => {
+    for (const image of [
+        'docker://alpine',
+        'docker://alpine:latest',
+        'docker://alpine:3.21',
+        'docker://alpine@sha256:' + 'b'.repeat(63),
+        'docker://alpine@sha256:' + 'g'.repeat(64),
+        'docker://alpine@sha512:' + 'b'.repeat(64),
+    ]) {
+        const findings = auditWorkflow(JSON.stringify(dockerAction(image)));
+        assert.deepEqual(findings.map(({ rule, location }) => ({ rule, location })), [
+            { rule: 'CI-02', location: 'runs.image' },
+        ], image);
+    }
+});
+
+test('accepts digest-pinned images and local Dockerfiles in Docker action metadata', () => {
+    for (const image of ['docker://alpine@sha256:' + 'b'.repeat(64), 'Dockerfile', './Dockerfile']) {
+        assert.deepEqual(rules(JSON.stringify(dockerAction(image))), [], image);
+    }
 });
 
 test('enforces pins inside composite actions', () => {
@@ -156,6 +180,44 @@ function localFixture(t) {
     const run = () => spawnSync(process.execPath, [path.join(__dirname, 'check-workflow-security.js'), root], { encoding: 'utf8' });
     return { root, write, run };
 }
+
+test('CLI enforces image pins in a referenced local Docker action outside .github/actions', (t) => {
+    const fixture = localFixture(t);
+    fixture.write('.github/workflows/caller.yml', workflow('workflow_run', undefined, undefined, './actions/inner'));
+    fixture.write('actions/inner/Dockerfile', 'FROM scratch');
+    for (const image of ['docker://alpine:latest', 'docker://alpine:3.21']) {
+        fixture.write('actions/inner/action.yml', dockerAction(image));
+        const result = fixture.run();
+        assert.equal(result.status, 1, image + ': ' + result.stdout + result.stderr);
+        assert.match(result.stderr, /CI-02.*runs[.]image/);
+        assert.ok(result.stderr.includes('actions/inner/action.yml'), result.stderr);
+    }
+    for (const image of ['docker://alpine@sha256:' + 'b'.repeat(64), 'Dockerfile', './Dockerfile']) {
+        fixture.write('actions/inner/action.yml', dockerAction(image));
+        const result = fixture.run();
+        assert.equal(result.status, 0, image + ': ' + result.stdout + result.stderr);
+        assert.ok(result.stdout.includes('2 workflow/action files'), result.stdout);
+    }
+});
+
+test('security audit PR paths cover local action metadata throughout the repository', () => {
+    const source = fs.readFileSync(path.join(__dirname, '../workflows/security-audit.yml'), 'utf8');
+    const document = YAML.parseDocument(source, { merge: true, uniqueKeys: true });
+    assert.equal(document.errors.length, 0);
+    const trigger = document.toJS().on.pull_request;
+    assert.deepEqual(trigger.branches, ['dev', 'main']);
+    for (const changedPath of [
+        'actions/inner/action.yml',
+        'tools/actions/nested/action.yaml',
+        'action.yml',
+        'action.yaml',
+        '.github/actions/changed-files/src/index.js',
+        '.github/scripts/check-workflow-security.js',
+        '.github/scripts/check-workflow-security.test.js',
+    ]) {
+        assert.ok(trigger.paths.some((pattern) => path.posix.matchesGlob(changedPath, pattern)), changedPath + ' must trigger the PR audit');
+    }
+});
 
 test('CI-04 follows privileged callers through nested local composite actions', (t) => {
     const fixture = localFixture(t);

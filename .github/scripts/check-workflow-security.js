@@ -88,7 +88,11 @@ function auditWorkflow(source, baseRepository = 'SAP/architecture-center', optio
     } else if (workflow.runs?.using === 'composite') {
         checkSteps(workflow.runs.steps, 'runs.steps');
     } else if (['node12', 'node16', 'node20', 'node24', 'docker'].includes(workflow.runs?.using)) {
-        // JavaScript and Docker actions have no workflow steps to inspect.
+        const image = workflow.runs.image;
+        if (workflow.runs.using === 'docker' && typeof image === 'string' && image.startsWith('docker://') && !PINNED_DOCKER.test(image)) {
+            findings.push({ rule: 'CI-02', location: 'runs.image', message: 'External Docker action images must use a SHA-256 digest.' });
+        }
+        // JavaScript actions and local Dockerfiles have no workflow steps to inspect.
     } else {
         throw new Error('Expected jobs or a supported action runs.using.');
     }
