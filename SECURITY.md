@@ -59,9 +59,12 @@ This project is a continuously deployed static website with no versioned release
 
 - All GitHub Actions are pinned to full commit SHAs, and every workflow declares least-privilege `permissions`.
 - Dependencies are locked via a committed `package-lock.json`; CI installs with `npm ci` for reproducible builds.
-- Automated vulnerability bumps are delivered through repository-level **Dependabot security updates** (enabled in repo settings); there is intentionally no committed `dependabot.yml`, as the version-update PR noise it generated was not worth the churn for a static site.
+- Automated dependency updates are configured in `.github/dependabot.yml`: npm patch updates run daily, and compatible GitHub Actions updates run weekly. Actions remain pinned to full commit SHAs; update pull requests follow the normal review process.
 - Static Application Security Testing runs on every change via **CodeQL** (`.github/workflows/codeql.yml`).
 - A dedicated **Security Audit** workflow (`.github/workflows/security-audit.yml`) runs `npm audit`, scans for dangerous npm lifecycle scripts, lints workflows with `actionlint`, and performs dependency review on pull requests.
+- **Workflow Security** (`.github/workflows/workflow-security.yml`) runs on every pull request to `dev` or `main` without path filters. Its read-only policy job evaluates proposed YAML using the scanner and isolated YAML parser from the trusted base commit; its separate read-only test job validates proposed scanner changes. Until the base contains the scanner, the policy uses the explicitly pinned, reviewed bootstrap commit `b26658e66fe4af6a32ac53c1c15a7986cd731e28`, never the proposed scanner.
+- The workflow policy enforces full external Action/reusable-workflow SHAs and Docker action image digests (CI-02), trusted `actions/checkout` inputs in privileged events with inherited context through local callees (CI-04), and parsed script/permission checks. It reports source locations through GitHub annotations. It does not inspect arbitrary shell checkouts, external callee implementations, job/service container images, or Dockerfile `FROM` references. See the [operational workflow guide](docs/community/02-Guidelines/08-Automated-Checks/12-operational-workflows.md#workflow-security) for scope and local commands.
+- Making `Workflow Security` required on `dev` is a separate repository-settings rollout after the implementation has been merged and the check has been verified. The checked-in workflow does not itself activate that requirement.
 - Supply-chain posture is tracked publicly via the [OpenSSF Scorecard](https://scorecard.dev/viewer/?uri=github.com/SAP/architecture-center).
 
 ### Known, accepted dependency advisories

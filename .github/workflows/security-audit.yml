@@ -248,7 +248,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   audit-workflows:
-    name: Audit GitHub Workflows
+    name: Lint GitHub Workflows
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -267,95 +267,6 @@ jobs:
           filter_mode: nofilter
           fail_level: error
 
-      - name: Set up Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
-        with:
-          node-version: '24'
-
-      - name: Install workflow security toolchain
-        shell: bash
-        run: npm ci --ignore-scripts --prefix .github/workflows/workflow-security
-
-      - name: Test workflow security policy
-        shell: bash
-        run: node --test .github/scripts/check-workflow-security.test.js
-
-      - name: Enforce immutable Actions and trusted privileged checkouts
-        shell: bash
-        run: node .github/scripts/check-workflow-security.js
-
-      - name: Check for dangerous workflow patterns
-        shell: bash
-        run: |
-          echo "🔍 Auditing GitHub Actions workflows..."
-
-          FOUND_ISSUES=0
-
-          # Derive this workflow's own filename so it can be excluded from the scan.
-          # The audit's own grep patterns and echo strings would otherwise cause false positives.
-          SELF_FILE="$(basename "${GITHUB_WORKFLOW_REF%%@*}")"
-
-          for workflow in .github/workflows/*.yml .github/workflows/*.yaml; do
-            [ -f "$workflow" ] || continue
-            [ "$(basename "$workflow")" = "$SELF_FILE" ] && continue
-            echo "Checking: $workflow"
-
-            # Check for script injection via untrusted event data in run: blocks.
-            # Pre-filter removes YAML key-value assignment lines (env:, if:, with: params)
-            # which are safe usage patterns. Only direct interpolation in run: content is dangerous.
-            if grep -vE '^\s+[A-Za-z_][A-Za-z0-9_-]*:\s+\$\{\{' "$workflow" | \
-               grep -qE '\$\{\{[^}]*(github\.(head_ref|actor)\b|github\.event\.(issue|pull_request|comment|review|discussion|label|sender|workflow_run)\.|github\.event\.(head_commit|commits)\b)'; then
-              echo "🚨 CRITICAL: $workflow may be vulnerable to script injection via untrusted event data!"
-              echo "   Dangerous context var used directly in run: block content (head_ref, actor, event.pull_request.*, event.workflow_run.head_branch, etc.)"
-              echo "   Use an intermediate env var instead: add 'env: { MY_VAR: <expr> }' before the run step and use \$MY_VAR in the script."
-              FOUND_ISSUES=1
-            fi
-
-            # Check for missing top-level permissions block
-            if ! grep -qE '^permissions:' "$workflow"; then
-              echo "⚠️  WARNING: $workflow lacks top-level permissions block. Add 'permissions: {}' at workflow level."
-            fi
-
-            # Check for missing job-level timeout-minutes
-            if ! grep -qE '^\s+timeout-minutes:' "$workflow"; then
-              echo "⚠️  WARNING: $workflow has no job-level timeout-minutes. Jobs may run up to 6 hours by default."
-            fi
-
-            # Check for secrets interpolated directly in run: steps (may leak to debug logs)
-            if grep -vE '^\s+[A-Za-z_][A-Za-z0-9_-]*:\s+\$\{\{' "$workflow" | \
-               grep -qE '\$\{\{\s*secrets\.'; then
-              echo "⚠️  WARNING: $workflow may interpolate a secret directly in a run: step. Gate through env: instead."
-            fi
-
-            # Check for overly permissive blanket grants
-            if grep -qE '^[[:space:]]*permissions:[[:space:]]*(write-all|read-all)' "$workflow"; then
-              echo "🚨 CRITICAL: $workflow uses blanket permissions (write-all/read-all)!"
-              FOUND_ISSUES=1
-            fi
-
-            # Check for id-token: write (enables OIDC — flag for manual review)
-            if grep -qE '^[[:space:]]*id-token:[[:space:]]*write' "$workflow"; then
-              echo "⚠️  WARNING: $workflow grants id-token: write (OIDC token). Verify this is intentional."
-            fi
-
-            # Check for continue-on-error: true (can silence security step failures)
-            if grep -qE '^[[:space:]]*continue-on-error:[[:space:]]*true' "$workflow"; then
-              echo "⚠️  WARNING: $workflow has continue-on-error: true — verify it is not on a security-critical step."
-            fi
-
-            # Check for secrets: inherit in reusable workflow calls (passes all repo secrets)
-            if grep -qE '^\s+secrets:\s+inherit' "$workflow"; then
-              echo "⚠️  WARNING: $workflow uses secrets: inherit — verify the called workflow needs all repository secrets."
-            fi
-
-          done
-
-          if [ "$FOUND_ISSUES" -eq 1 ]; then
-            exit 1
-          fi
-
-          echo "✅ Workflow audit passed."
-
       - name: Write job summary
         if: always()
         shell: bash
@@ -364,7 +275,7 @@ jobs:
           GH_REF: ${{ github.ref }}
         run: |
           {
-            echo "### Workflow Audit"
+            echo "### Workflow Lint"
             echo "**Result:** $JOB_STATUS  "
             echo "**Date:** $(date -u '+%Y-%m-%d %H:%M UTC')  "
             echo "**Ref:** \`$GH_REF\`  "

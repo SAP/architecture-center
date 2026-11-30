@@ -42,9 +42,65 @@ function safeRepository(repository, ref, baseRepository) {
     return /^[a-z0-9_.-]+\/[a-z0-9_.-]+$/i.test(repository) && typeof ref === 'string' && FULL_SHA.test(ref);
 }
 
+// GitHub accepts property access in either dot or string-index form. Inspect
+// expression text, never the values of env variables or arbitrary YAML text.
+function expressionBodies(value) {
+    if (typeof value !== 'string') return [];
+    return [...value.matchAll(/\$\{\{([\s\S]*?)\}\}/g)].map((match) => ({
+        index: match.index,
+        body: match[1].replace(/\[\s*(['"])([a-z_][a-z0-9_]*)\1\s*\]/gi, '.$2').replace(/\s/g, ''),
+    }));
+}
+
+function untrustedExpression(body) {
+    return /\bgithub\.(head_ref|actor)\b|\bgithub\.event\.(issue|pull_request|comment|review|discussion|label|sender|workflow_run)(\.|\[|$)|\bgithub\.event\.(head_commit|commits)\b|\bgithub\.event(?=[),]|$)/i.test(body);
+}
+
+function secretExpression(body) {
+    return /\bsecrets\./i.test(body);
+}
+
+function mappingValue(node, key, document, seen = new Set()) {
+    if (YAML.isAlias(node)) node = node.resolve(document);
+    if (!YAML.isMap(node) || seen.has(node)) return undefined;
+    seen.add(node);
+    const own = node.items.find((pair) => pair.key?.value === key);
+    if (own) return own.value;
+    const merge = node.items.find((pair) => pair.key?.value === '<<' ||
+        (typeof pair.key?.value === 'symbol' && pair.key.value.description === '<<'));
+    if (!merge) return undefined;
+    let inherited = merge.value;
+    if (YAML.isAlias(inherited)) inherited = inherited.resolve(document);
+    const maps = YAML.isSeq(inherited) ? inherited.items : [inherited];
+    for (const map of maps) {
+        const found = mappingValue(map, key, document, seen);
+        if (found !== undefined) return found;
+    }
+    return undefined;
+}
+
+function sourceNode(document, parts) {
+    let node = document.contents;
+    for (const part of parts) {
+        if (YAML.isAlias(node)) node = node.resolve(document);
+        node = YAML.isSeq(node) ? node.items[part] : mappingValue(node, part, document);
+        if (node === undefined) return undefined;
+    }
+    return YAML.isAlias(node) ? node.resolve(document) : node;
+}
+
 function auditWorkflow(source, baseRepository = 'SAP/architecture-center', options = {}) {
-    const document = YAML.parseDocument(source, { merge: true, uniqueKeys: true });
-    if (document.errors.length) throw new Error(document.errors.map((error) => error.message).join('\n'));
+    const lineCounter = new YAML.LineCounter();
+    const document = YAML.parseDocument(source, { merge: true, uniqueKeys: true, lineCounter, prettyErrors: false });
+    if (document.errors.length) {
+        // Parser messages can contain source snippets. Report the error category
+        // and position instead of reproducing scripts or secret values.
+        const problem = document.errors[0];
+        const error = new Error(problem.code === 'DUPLICATE_KEY' ? 'YAML keys must be unique.' : 'Invalid YAML (' + problem.code + ').');
+        Object.assign(error, lineCounter.linePos(problem.pos?.[0] || 0), { rule: 'WF-YAML-VALIDATION' });
+        error.column = error.col;
+        throw error;
+    }
     const workflow = document.toJS({ maxAliasCount: 100 });
     if (!workflow || typeof workflow !== 'object' || Array.isArray(workflow)) {
         throw new Error('Expected a workflow or composite-action mapping.');
@@ -52,45 +108,104 @@ function auditWorkflow(source, baseRepository = 'SAP/architecture-center', optio
     const findings = [];
     const privileged = Boolean(options.privileged) || events(workflow.on).some((event) => PRIVILEGED_EVENTS.has(event));
 
-    function checkUses(uses, location, reusableJob = false) {
+    function diagnostic(rule, location, message, parts, severity = 'error', matcher) {
+        const node = sourceNode(document, parts) || document.contents;
+        let offset = node?.range?.[0] || 0;
+        if (matcher && node?.range) {
+            const raw = source.slice(node.range[0], node.range[1]);
+            const expression = expressionBodies(raw).find((item) => matcher(item.body));
+            if (expression) offset += expression.index;
+        }
+        const position = lineCounter.linePos(offset);
+        const finding = { rule, location, message, line: position.line, column: position.col, severity };
+        if (severity === 'warning') options.onWarning?.(finding);
+        else findings.push(finding);
+    }
+
+    function checkExecutable(script, location, parts) {
+        const expressions = expressionBodies(script);
+        if (expressions.some((item) => untrustedExpression(item.body))) {
+            diagnostic('WF-SCRIPT-INJECTION', location, 'Do not interpolate untrusted event data into executable code; pass it through an env variable and quote it in the script.', parts, 'error', untrustedExpression);
+        }
+        if (expressions.some((item) => secretExpression(item.body))) {
+            diagnostic('WF-SECRET-INTERPOLATION', location, 'Pass secrets through env variables instead of interpolating them directly into executable code.', parts, 'warning', secretExpression);
+        }
+    }
+
+    function checkPermissions(permissions, location, parts) {
+        if (permissions === 'write-all' || permissions === 'read-all') {
+            diagnostic('WF-BLANKET-PERMISSIONS', location, 'Use explicit token permissions instead of blanket read-all/write-all grants.', parts);
+        } else if (permissions && typeof permissions === 'object' && permissions['id-token'] === 'write') {
+            diagnostic('WF-OIDC-PERMISSION', location + '.id-token', 'Review whether this job needs permission to request an OIDC token.', [...parts, 'id-token'], 'warning');
+        }
+    }
+
+    function checkUses(uses, location, parts, reusableJob = false) {
         if (uses === undefined) return;
         if (typeof uses !== 'string' || (!uses.startsWith('./') && !PINNED_ACTION.test(uses) && !PINNED_DOCKER.test(uses))) {
-            findings.push({ rule: 'CI-02', location, message: 'External actions/reusable workflows must use a full commit SHA; Docker actions must use a SHA-256 digest.' });
+            diagnostic('CI-02', location, 'External actions/reusable workflows must use a full commit SHA; Docker actions must use a SHA-256 digest.', parts);
         }
         if (typeof uses === 'string' && uses.startsWith('./')) {
             options.onLocalUse?.(uses, privileged, reusableJob);
         }
     }
 
-    function checkSteps(steps, location) {
+    function checkSteps(steps, location, parts) {
         if (steps === undefined) return;
         if (!Array.isArray(steps)) throw new Error(location + ' must be a sequence.');
         steps.forEach((step, index) => {
             if (!step || typeof step !== 'object') throw new Error(location + '[' + index + '] must be a mapping.');
             const stepLocation = location + '[' + index + ']';
-            checkUses(step.uses, stepLocation + '.uses');
+            const stepParts = [...parts, index];
+            checkUses(step.uses, stepLocation + '.uses', [...stepParts, 'uses']);
+            checkExecutable(step.run, stepLocation + '.run', [...stepParts, 'run']);
+            // github-script's script input is executable JavaScript. Other
+            // action inputs are data and are not scanned as shell commands.
+            if (typeof step.uses === 'string' && step.uses.split('@')[0].toLowerCase() === 'actions/github-script') {
+                checkExecutable(step.with?.script, stepLocation + '.with.script', [...stepParts, 'with', 'script']);
+            }
+            if (step['continue-on-error'] === true) {
+                diagnostic('WF-CONTINUE-ON-ERROR', stepLocation + '.continue-on-error', 'Review whether continuing after this step fails could silence a security check.', [...stepParts, 'continue-on-error'], 'warning');
+            }
             if (!privileged || typeof step.uses !== 'string' || step.uses.split('@')[0].toLowerCase() !== 'actions/checkout') return;
             const inputs = step.with || {};
             if (typeof inputs !== 'object' || Array.isArray(inputs)) throw new Error(stepLocation + '.with must be a mapping.');
             if (!safeBaseRef(inputs.ref) || !safeRepository(inputs.repository, inputs.ref, baseRepository)) {
-                findings.push({ rule: 'CI-04', location: stepLocation + '.with', message: 'Privileged events must check out trusted base context, not PR/run heads, dynamic repositories, or indirect head references.' });
+                const input = !safeBaseRef(inputs.ref) ? 'ref' : 'repository';
+                diagnostic('CI-04', stepLocation + '.with', 'Privileged events must check out trusted base context, not PR/run heads, dynamic repositories, or indirect head references.', [...stepParts, 'with', input]);
             }
         });
     }
 
     if (workflow.jobs) {
         if (typeof workflow.jobs !== 'object' || Array.isArray(workflow.jobs)) throw new Error('jobs must be a mapping.');
+        if (!Object.hasOwn(workflow, 'permissions')) {
+            diagnostic('WF-MISSING-PERMISSIONS', 'permissions', 'Declare top-level permissions explicitly, normally permissions: {}.', [], 'warning');
+        }
+        checkPermissions(workflow.permissions, 'permissions', ['permissions']);
         for (const [id, job] of Object.entries(workflow.jobs)) {
             if (!job || typeof job !== 'object' || Array.isArray(job)) throw new Error('Job must be a mapping: ' + id);
-            checkUses(job.uses, 'jobs.' + id + '.uses', true);
-            checkSteps(job.steps, 'jobs.' + id + '.steps');
+            const jobLocation = 'jobs.' + id;
+            const jobParts = ['jobs', id];
+            checkUses(job.uses, jobLocation + '.uses', [...jobParts, 'uses'], true);
+            checkPermissions(job.permissions, jobLocation + '.permissions', [...jobParts, 'permissions']);
+            if (!job.uses && !Object.hasOwn(job, 'timeout-minutes')) {
+                diagnostic('WF-MISSING-TIMEOUT', jobLocation + '.timeout-minutes', 'Set a timeout for this job instead of relying on the six-hour default.', jobParts, 'warning');
+            }
+            if (job['continue-on-error'] === true) {
+                diagnostic('WF-CONTINUE-ON-ERROR', jobLocation + '.continue-on-error', 'Review whether continuing after this job fails could silence a security check.', [...jobParts, 'continue-on-error'], 'warning');
+            }
+            if (job.secrets === 'inherit') {
+                diagnostic('WF-SECRETS-INHERIT', jobLocation + '.secrets', 'Pass only the secrets needed by the reusable workflow instead of inheriting all secrets.', [...jobParts, 'secrets'], 'warning');
+            }
+            checkSteps(job.steps, jobLocation + '.steps', [...jobParts, 'steps']);
         }
     } else if (workflow.runs?.using === 'composite') {
-        checkSteps(workflow.runs.steps, 'runs.steps');
+        checkSteps(workflow.runs.steps, 'runs.steps', ['runs', 'steps']);
     } else if (['node12', 'node16', 'node20', 'node24', 'docker'].includes(workflow.runs?.using)) {
         const image = workflow.runs.image;
         if (workflow.runs.using === 'docker' && typeof image === 'string' && image.startsWith('docker://') && !PINNED_DOCKER.test(image)) {
-            findings.push({ rule: 'CI-02', location: 'runs.image', message: 'External Docker action images must use a SHA-256 digest.' });
+            diagnostic('CI-02', 'runs.image', 'External Docker action images must use a SHA-256 digest.', ['runs', 'image']);
         }
         // JavaScript actions and local Dockerfiles have no workflow steps to inspect.
     } else {
@@ -152,7 +267,17 @@ function localTarget(root, uses, reusableJob) {
     throw new Error('Local action metadata not found: ' + uses);
 }
 
-function main(root = process.cwd()) {
+function annotationEscape(value, property = false) {
+    let result = String(value).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+    if (property) result = result.replace(/:/g, '%3A').replace(/,/g, '%2C');
+    return result;
+}
+
+function singleLine(value) {
+    return String(value).replace(/\r/g, '\\r').replace(/\n/g, '\\n');
+}
+
+function main(root = process.cwd(), options = {}) {
     root = path.resolve(root);
     let failures = 0;
     const files = workflowFiles(root);
@@ -161,31 +286,44 @@ function main(root = process.cwd()) {
     const visited = new Set();
     const reported = new Set();
     const baseRepository = process.env.GITHUB_REPOSITORY || 'SAP/architecture-center';
+    const annotations = process.env.GITHUB_ACTIONS === 'true';
+    const displayRoot = path.resolve(options.displayRoot || process.env.WORKFLOW_SECURITY_DISPLAY_ROOT ||
+        (annotations && process.env.GITHUB_WORKSPACE ? process.env.GITHUB_WORKSPACE : root));
+    function report(file, finding) {
+        const key = file + ':' + finding.severity + ':' + finding.rule + ':' + finding.location;
+        if (reported.has(key)) return;
+        reported.add(key);
+        const relative = path.relative(displayRoot, file);
+        const displayPath = relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)
+            ? path.relative(root, file) : relative;
+        const line = finding.line || 1;
+        const column = finding.column || 1;
+        console.error(JSON.stringify(displayPath) + ':' + line + ':' + column + ': ' + finding.rule + ' ' + singleLine(finding.location) + ': ' + singleLine(finding.message));
+        if (annotations) {
+            console.log('::' + (finding.severity === 'warning' ? 'warning' : 'error') +
+                ' file=' + annotationEscape(displayPath.split(path.sep).join('/'), true) +
+                ',line=' + line + ',col=' + column + ',title=' + annotationEscape(finding.rule, true) +
+                '::' + annotationEscape(finding.message));
+        }
+        if (finding.severity !== 'warning') failures++;
+    }
     function auditFile(file, privileged = false) {
         const context = file + ':' + privileged;
         if (visited.has(context)) return;
         visited.add(context);
-        const name = JSON.stringify(path.relative(root, file));
         try {
             const findings = auditWorkflow(fs.readFileSync(file, 'utf8'), baseRepository, {
                 privileged,
+                onWarning: (warning) => report(file, warning),
                 onLocalUse: (uses, inheritedPrivilege, reusableJob) => {
                     auditFile(localTarget(root, uses, reusableJob), inheritedPrivilege);
                 },
             });
-            for (const finding of findings) {
-                const key = file + ':' + finding.rule + ':' + finding.location;
-                if (reported.has(key)) continue;
-                reported.add(key);
-                console.error(name + ': ' + finding.rule + ' ' + finding.location + ': ' + finding.message);
-                failures++;
-            }
+            for (const finding of findings) report(file, finding);
         } catch (error) {
-            const key = file + ':' + error.message;
-            if (reported.has(key)) return;
-            reported.add(key);
-            console.error(name + ': YAML/security validation failed: ' + error.message);
-            failures++;
+            report(file, { rule: error.rule || 'WF-YAML-VALIDATION', location: 'document',
+                message: 'YAML/security validation failed: ' + error.message,
+                line: error.line, column: error.column, severity: 'error' });
         }
     }
     for (const file of files) auditFile(file);
@@ -194,13 +332,13 @@ function main(root = process.cwd()) {
         return 1;
     }
     const auditedFiles = new Set([...visited].map((context) => context.slice(0, context.lastIndexOf(':'))));
-    console.log('Workflow security audit passed (CI-02, CI-04): ' + auditedFiles.size + ' workflow/action files.');
+    console.log('Workflow security audit passed (CI-02, CI-04, workflow patterns): ' + auditedFiles.size + ' workflow/action files.');
     return 0;
 }
 
 if (require.main === module) {
     try { process.exitCode = main(process.argv[2]); }
-    catch (error) { console.error(error.message); process.exitCode = 1; }
+    catch (error) { console.error(singleLine(error.message)); process.exitCode = 1; }
 }
 
 module.exports = { auditWorkflow, main };
