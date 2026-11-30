@@ -1,0 +1,281 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const { auditWorkflow } = require('./check-workflow-security');
+
+const SHA = 'a'.repeat(40);
+const checkout = 'actions/checkout@' + SHA;
+const expr = (name) => '$' + '{{ ' + name + ' }}';
+
+function workflow(event = 'pull_request', ref, repository, uses = checkout) {
+    const inputs = {};
+    if (ref !== undefined) inputs.ref = ref;
+    if (repository !== undefined) inputs.repository = repository;
+    return JSON.stringify({
+        on: { [event]: {} },
+        permissions: {},
+        jobs: { check: { 'runs-on': 'ubuntu-24.04', steps: [{ uses, with: inputs }] } },
+    });
+}
+
+const rules = (source) => auditWorkflow(source).map((finding) => finding.rule);
+
+test('rejects mutable and short action references, including quoted list entries', () => {
+    for (const use of ['actions/checkout@v4', 'actions/checkout@main', 'actions/checkout@abcdef0', 'actions/checkout']) {
+        const source = ['on: pull_request', 'jobs:', '  build:', '    runs-on: ubuntu-24.04', '    steps:', '      - uses: "' + use + '"'].join('\n');
+        assert.deepEqual(rules(source), ['CI-02']);
+    }
+});
+
+test('accepts full action SHAs and repository-local actions', () => {
+    assert.deepEqual(rules(workflow()), []);
+    assert.deepEqual(rules(workflow('pull_request', undefined, undefined, './.github/actions/changed-files')), []);
+    assert.deepEqual(rules(workflow('pull_request', undefined, undefined, 'org/action@' + SHA.toUpperCase())), []);
+});
+
+test('enforces pins on reusable workflows and Docker actions', () => {
+    const reusable = (uses) => JSON.stringify({ on: 'push', jobs: { build: { uses } } });
+    assert.deepEqual(rules(reusable('org/repo/.github/workflows/build.yml@main')), ['CI-02']);
+    assert.deepEqual(rules(reusable('org/repo/.github/workflows/build.yml@' + SHA)), []);
+    assert.deepEqual(rules(workflow('push', undefined, undefined, 'docker://alpine:latest')), ['CI-02']);
+    assert.deepEqual(rules(workflow('push', undefined, undefined, 'docker://alpine@sha256:' + 'b'.repeat(64))), []);
+});
+
+test('enforces pins inside composite actions', () => {
+    const source = JSON.stringify({ runs: { using: 'composite', steps: [{ uses: 'org/action@v1' }] } });
+    assert.deepEqual(rules(source), ['CI-02']);
+});
+
+test('accepts privileged checkout of default and explicitly trusted base context', () => {
+    for (const event of ['pull_request_target', 'workflow_run']) {
+        for (const ref of [undefined, '', 'main', SHA, expr('github.sha'), expr('github.ref'), expr('github.event.repository.default_branch'), expr('github.event.pull_request.base.sha'), expr('github.event.pull_request.base.ref')]) {
+            assert.deepEqual(rules(workflow(event, ref, expr('github.repository'))), []);
+        }
+    }
+});
+
+test('rejects PR head checkouts in privileged event contexts', () => {
+    for (const ref of [expr('github.event.pull_request.head.sha'), expr('github.event.pull_request.head.ref'), expr('github.head_ref'), 'refs/pull/12/head', 'pull/12/merge']) {
+        assert.deepEqual(rules(workflow('pull_request_target', ref)), ['CI-04']);
+    }
+});
+
+test('rejects workflow_run heads and indirect refs instead of trusting their spelling', () => {
+    for (const ref of [expr('github.event.workflow_run.head_sha'), expr('steps.resolve.outputs.head_sha'), expr('inputs.ref'), expr('env.PR_REF')]) {
+        assert.deepEqual(rules(workflow('workflow_run', ref)), ['CI-04']);
+    }
+});
+
+test('rejects dynamic head repositories even with a trusted-looking ref', () => {
+    for (const repository of [expr('github.event.pull_request.head.repo.full_name'), expr('github.event.workflow_run.head_repository.full_name')]) {
+        assert.deepEqual(rules(workflow('workflow_run', SHA, repository)), ['CI-04']);
+    }
+    assert.deepEqual(rules(workflow('workflow_run', 'main', 'other/repo')), ['CI-04']);
+    assert.deepEqual(rules(workflow('workflow_run', SHA, 'other/repo')), []);
+});
+
+test('preserves unprivileged PR validation against a contributor head', () => {
+    assert.deepEqual(rules(workflow('pull_request', expr('github.event.pull_request.head.sha'))), []);
+});
+
+test('recognizes scalar, array, and mapping event forms and YAML aliases', () => {
+    const source = [
+        'on: [workflow_run, workflow_dispatch]',
+        'jobs:',
+        '  build:',
+        '    runs-on: ubuntu-24.04',
+        '    steps:',
+        '      - &checkout',
+        '        uses: ' + checkout,
+        '        with:',
+        '          ref: ' + expr('github.event.workflow_run.head_sha'),
+        '      - *checkout',
+    ].join('\n');
+    assert.deepEqual(rules(source), ['CI-04', 'CI-04']);
+    const mapped = workflow('pull_request_target', expr('github.head_ref'));
+    assert.deepEqual(rules(mapped), ['CI-04']);
+});
+
+test('does not mistake comments, script text, or PR metadata reads for checkouts', () => {
+    const source = [
+        'on: workflow_run',
+        '# uses: actions/checkout@main',
+        'jobs:',
+        '  comment:',
+        '    runs-on: ubuntu-24.04',
+        '    steps:',
+        '      - uses: actions/github-script@' + SHA,
+        '        with:',
+        '          script: |',
+        '            const head = context.payload.workflow_run.head_sha;',
+        '            // uses: actions/checkout@main',
+    ].join('\n');
+    assert.deepEqual(rules(source), []);
+});
+
+test('fails on malformed YAML and duplicate security-relevant keys', () => {
+    assert.throws(() => auditWorkflow('jobs: ['));
+    assert.throws(() => auditWorkflow('on: push\non: workflow_run\njobs: {}'), /unique/i);
+});
+
+test('CLI audits itself and composite actions and returns failure for a bad workflow', (t) => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'workflow-security-'));
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    const workflows = path.join(root, '.github/workflows');
+    const action = path.join(root, '.github/actions/local');
+    fs.mkdirSync(workflows, { recursive: true });
+    fs.mkdirSync(action, { recursive: true });
+    fs.writeFileSync(path.join(workflows, 'security-audit.yml'), workflow('workflow_run'));
+    fs.writeFileSync(path.join(action, 'action.yml'), JSON.stringify({ runs: { using: 'composite', steps: [{ uses: 'org/action@v1' }] } }));
+    const script = path.join(__dirname, 'check-workflow-security.js');
+    let result = spawnSync(process.execPath, [script, root], { encoding: 'utf8' });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /CI-02/);
+    fs.writeFileSync(path.join(action, 'action.yml'), JSON.stringify({ runs: { using: 'composite', steps: [{ uses: 'org/action@' + SHA }] } }));
+    result = spawnSync(process.execPath, [script, root], { encoding: 'utf8' });
+    assert.equal(result.status, 0);
+    assert.match(result.stdout, /2 workflow\/action files/);
+    fs.writeFileSync(path.join(workflows, 'security-audit.yml'), workflow('workflow_run', expr('github.event.workflow_run.head_sha')));
+    result = spawnSync(process.execPath, [script, root], { encoding: 'utf8' });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /CI-04/);
+});
+
+function localFixture(t) {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'workflow-security-local-'));
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    fs.mkdirSync(path.join(root, '.github/workflows'), { recursive: true });
+    const write = (file, value) => {
+        const target = path.join(root, file);
+        fs.mkdirSync(path.dirname(target), { recursive: true });
+        fs.writeFileSync(target, typeof value === 'string' ? value : JSON.stringify(value));
+    };
+    const run = () => spawnSync(process.execPath, [path.join(__dirname, 'check-workflow-security.js'), root], { encoding: 'utf8' });
+    return { root, write, run };
+}
+
+test('CI-04 follows privileged callers through nested local composite actions', (t) => {
+    const fixture = localFixture(t);
+    // Local action paths resolve from the repository root, including actions
+    // stored outside the conventional .github/actions directory.
+    fixture.write('actions/outer/action.yml', {
+        runs: { using: 'composite', steps: [{ uses: './actions/inner' }] },
+    });
+    fixture.write('actions/inner/action.yaml', {
+        runs: { using: 'composite', steps: [{ uses: checkout, with: { ref: expr('github.event.pull_request.head.sha') } }] },
+    });
+    fixture.write('.github/workflows/caller.yml', workflow('pull_request_target', undefined, undefined, './actions/outer'));
+    let result = fixture.run();
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.match(result.stderr, /CI-04/);
+    assert.ok(result.stderr.includes('actions/inner/action.yaml'), result.stderr);
+
+    fixture.write('.github/workflows/caller.yml', workflow('pull_request', undefined, undefined, './actions/outer'));
+    result = fixture.run();
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+});
+
+test('CI-04 follows a privileged caller through a local reusable workflow', (t) => {
+    const fixture = localFixture(t);
+    fixture.write('.github/workflows/reusable.yml', {
+        on: 'workflow_call',
+        jobs: { check: { 'runs-on': 'ubuntu-24.04', steps: [{ uses: checkout, with: { ref: expr('inputs.ref') } }] } },
+    });
+    const caller = (event) => ({
+        on: event,
+        jobs: { check: { uses: './.github/workflows/reusable.yml', with: { ref: expr('github.event.workflow_run.head_sha') } } },
+    });
+    fixture.write('.github/workflows/caller.yml', caller('workflow_run'));
+    let result = fixture.run();
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.match(result.stderr, /CI-04/);
+    assert.ok(result.stderr.includes('reusable.yml'), result.stderr);
+
+    fixture.write('.github/workflows/caller.yml', caller('pull_request'));
+    result = fixture.run();
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+});
+
+test('CI-04 inheritance reaches composites called from reusable workflows', (t) => {
+    const fixture = localFixture(t);
+    fixture.write('.github/workflows/caller.yml', {
+        on: 'workflow_run', jobs: { check: { uses: './.github/workflows/reusable.yml' } },
+    });
+    fixture.write('.github/workflows/reusable.yml', {
+        on: 'workflow_call',
+        jobs: { check: { 'runs-on': 'ubuntu-24.04', steps: [{ uses: './.github/actions/nested' }] } },
+    });
+    fixture.write('.github/actions/nested/action.yml', {
+        runs: { using: 'composite', steps: [{ uses: checkout, with: { ref: expr('github.event.workflow_run.head_sha') } }] },
+    });
+    const result = fixture.run();
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.match(result.stderr, /CI-04/);
+    assert.ok(result.stderr.includes('nested/action.yml'), result.stderr);
+});
+
+test('accepts ordinary local JavaScript and Docker action metadata', (t) => {
+    const fixture = localFixture(t);
+    fixture.write('.github/workflows/caller.yml', {
+        on: 'pull_request_target',
+        jobs: { check: { 'runs-on': 'ubuntu-24.04', steps: [{ uses: './.github/actions/js' }, { uses: './.github/actions/docker' }] } },
+    });
+    fixture.write('.github/actions/js/action.yml', {
+        name: 'Local JavaScript action', runs: { using: 'node24', main: 'index.js' },
+    });
+    fixture.write('.github/actions/js/index.js', 'console.log("local action");');
+    fixture.write('.github/actions/docker/action.yml', {
+        name: 'Local Docker action', runs: { using: 'docker', image: 'Dockerfile' },
+    });
+    fixture.write('.github/actions/docker/Dockerfile', 'FROM scratch');
+    const result = fixture.run();
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+});
+
+test('fails closed on local action paths outside the repository', (t) => {
+    const fixture = localFixture(t);
+    fixture.write('.github/workflows/caller.yml', workflow('pull_request_target', undefined, undefined, './../external-action'));
+    const result = fixture.run();
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.match(result.stderr, /must stay within the repository/);
+});
+
+test('fails closed on symbolic links in local action paths', (t) => {
+    const fixture = localFixture(t);
+    fixture.write('actions/real/action.yml', { runs: { using: 'composite', steps: [] } });
+    fs.symlinkSync('real', path.join(fixture.root, 'actions/alias'), 'dir');
+    fixture.write('.github/workflows/caller.yml', workflow('pull_request_target', undefined, undefined, './actions/alias'));
+    const result = fixture.run();
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.match(result.stderr, /must not contain symbolic links/);
+});
+
+test('rechecks a local callee first reached by an unprivileged workflow', (t) => {
+    const fixture = localFixture(t);
+    fixture.write('.github/actions/shared/action.yml', {
+        runs: { using: 'composite', steps: [{ uses: checkout, with: { ref: expr('github.event.workflow_run.head_sha') } }] },
+    });
+    fixture.write('.github/workflows/a-unprivileged.yml', workflow('pull_request', undefined, undefined, './.github/actions/shared'));
+    fixture.write('.github/workflows/z-privileged.yml', workflow('workflow_run', undefined, undefined, './.github/actions/shared'));
+    const result = fixture.run();
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.match(result.stderr, /CI-04/);
+});
+
+test('terminates recursive local calls while still checking their checkout steps', (t) => {
+    const fixture = localFixture(t);
+    fixture.write('.github/workflows/caller.yml', workflow('workflow_run', undefined, undefined, './.github/actions/recursive'));
+    fixture.write('.github/actions/recursive/action.yml', {
+        runs: { using: 'composite', steps: [
+            { uses: './.github/actions/recursive' },
+            { uses: checkout, with: { ref: expr('github.event.workflow_run.head_sha') } },
+        ] },
+    });
+    const result = fixture.run();
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.match(result.stderr, /CI-04/);
+    assert.doesNotMatch(result.stderr, /Maximum call stack/);
+});

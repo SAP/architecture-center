@@ -9,6 +9,9 @@ on:
       - '.github/npm-audit-allowlist.json'
       - '.github/scripts/check-npm-audit.js'
       - '.github/scripts/check-npm-audit.test.js'
+      - '.github/scripts/check-workflow-security.js'
+      - '.github/scripts/check-workflow-security.test.js'
+      - '.github/actions/**'
       - '.github/workflows/**'
   schedule:
     - cron: '17 4 * * 1'
@@ -183,7 +186,7 @@ jobs:
       # Report every isolated tree even when another audit fails.
       fail-fast: false
       matrix:
-        toolchain: [wrangler, cspell]
+        toolchain: [wrangler, cspell, workflow-security]
     permissions:
       contents: read
       security-events: write
@@ -262,6 +265,23 @@ jobs:
           filter_mode: nofilter
           fail_level: error
 
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: '24'
+
+      - name: Install workflow security toolchain
+        shell: bash
+        run: npm ci --ignore-scripts --prefix .github/workflows/workflow-security
+
+      - name: Test workflow security policy
+        shell: bash
+        run: node --test .github/scripts/check-workflow-security.test.js
+
+      - name: Enforce immutable Actions and trusted privileged checkouts
+        shell: bash
+        run: node .github/scripts/check-workflow-security.js
+
       - name: Check for dangerous workflow patterns
         shell: bash
         run: |
@@ -278,15 +298,6 @@ jobs:
             [ "$(basename "$workflow")" = "$SELF_FILE" ] && continue
             echo "Checking: $workflow"
 
-            # Check for pull_request_target with checkout of PR code (pwn-request attack)
-            if grep -q "pull_request_target" "$workflow"; then
-              if grep -qE '(pull_request\.head\.sha|pull_request\.head\.ref|github\.head_ref)' "$workflow"; then
-                echo "🚨 CRITICAL: $workflow uses pull_request_target with PR head ref checkout!"
-                echo "   This is a known attack vector. See: https://securitylab.github.com/research/github-actions-preventing-pwn-requests/"
-                FOUND_ISSUES=1
-              fi
-            fi
-
             # Check for script injection via untrusted event data in run: blocks.
             # Pre-filter removes YAML key-value assignment lines (env:, if:, with: params)
             # which are safe usage patterns. Only direct interpolation in run: content is dangerous.
@@ -296,24 +307,6 @@ jobs:
               echo "   Dangerous context var used directly in run: block content (head_ref, actor, event.pull_request.*, event.workflow_run.head_branch, etc.)"
               echo "   Use an intermediate env var instead: add 'env: { MY_VAR: <expr> }' before the run step and use \$MY_VAR in the script."
               FOUND_ISSUES=1
-            fi
-
-            # Check for unpinned third-party actions — flag anything not pinned to exactly 40 hex chars.
-            # Escalate to CRITICAL when the same workflow also passes GITHUB_TOKEN (supply-chain + token theft).
-            if grep -E "^\s+uses: [a-zA-Z0-9_-]+/[a-zA-Z0-9_./-]+@" "$workflow" \
-               | grep -qvE "@[a-f0-9]{40}(\s|$)"; then
-              if grep -qE '(GITHUB_TOKEN|github\.token)' "$workflow"; then
-                echo "🚨 CRITICAL: $workflow passes GITHUB_TOKEN to an unpinned third-party action!"
-                echo "   An attacker can force-push the tag to a malicious commit and exfiltrate the token."
-                FOUND_ISSUES=1
-              else
-                echo "⚠️  WARNING: $workflow uses unpinned or short-SHA third-party action(s). Pin to a full 40-char commit SHA."
-              fi
-            fi
-
-            # Check for workflow_run trigger
-            if grep -q "workflow_run" "$workflow"; then
-              echo "⚠️  WARNING: $workflow uses workflow_run trigger. Ensure inputs are validated."
             fi
 
             # Check for missing top-level permissions block

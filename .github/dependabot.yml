@@ -5,6 +5,7 @@ updates:
       - "/"
       - "/.github/workflows/wrangler"
       - "/.github/workflows/cspell"
+      - "/.github/workflows/workflow-security"
     schedule:
       interval: "daily"
       time: "08:30"
