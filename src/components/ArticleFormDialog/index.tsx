@@ -86,12 +86,6 @@ export default function ArticleFormDialog({
         }
     }, [initialData.keywords, initialData.spotlightImage]);
 
-    const handleKeywordsChange = (e: InputEvent) => {
-        const raw = e.target.value;
-        setKeywordsInput(raw);
-        const keywords = raw.split(',').map((k) => k.trim()).filter(Boolean);
-        onDataChange({ keywords });
-    };
 
     const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -202,12 +196,15 @@ export default function ArticleFormDialog({
                 </FormItem>
 
                 <FormItem labelContent={<Label>Keywords</Label>}>
-                    <input
+                    <Input
                         value={keywordsInput}
-                        onInput={(e) => handleKeywordsChange(e as unknown as InputEvent)}
-                        onChange={(e) => handleKeywordsChange(e as unknown as InputEvent)}
+                        onInput={(e: InputEvent) => setKeywordsInput(e.target.value)}
+                        onChange={(e: InputEvent) => {
+                            const keywords = e.target.value.split(',').map((k) => k.trim()).filter(Boolean);
+                            onDataChange({ keywords });
+                        }}
                         placeholder="e.g. SAP BTP, AI, Cloud (comma-separated)"
-                        style={{ width: '100%', height: '2.25rem', padding: '0 0.5rem', border: '1px solid #bbb', borderRadius: '0.25rem', fontSize: '0.875rem', boxSizing: 'border-box' }}
+                        style={{ width: '100%' }}
                     />
                 </FormItem>
 
