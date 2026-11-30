@@ -94,11 +94,30 @@ function changedLines(files) {
         }
         const added = new Set();
         let line = 0;
+        let oldRemaining = 0;
+        let newRemaining = 0;
         for (const text of file.patch.split('\n')) {
-            const hunk = text.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
-            if (hunk) line = Number(hunk[1]);
-            else if (text.startsWith('+') && !text.startsWith('+++')) { added.add(line); line++; }
-            else if (!text.startsWith('-') && !text.startsWith('\\')) line++;
+            const hunk = text.match(/^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/);
+            if (hunk) {
+                line = Number(hunk[2]);
+                oldRemaining = Number(hunk[1] ?? 1);
+                newRemaining = Number(hunk[3] ?? 1);
+            }
+            else if (oldRemaining > 0 || newRemaining > 0) {
+                // Within a hunk every '+' row is an addition, including a
+                // Markdown line beginning with '++'. File headers are outside
+                // the hunk counts and must not be interpreted as changed text.
+                if (text.startsWith('+') && newRemaining > 0) {
+                    added.add(line++);
+                    newRemaining--;
+                }
+                else if (text.startsWith('-') && oldRemaining > 0) oldRemaining--;
+                else if (text.startsWith(' ') && oldRemaining > 0 && newRemaining > 0) {
+                    line++;
+                    oldRemaining--;
+                    newRemaining--;
+                }
+            }
         }
         changed.set(file.filename, added);
     }

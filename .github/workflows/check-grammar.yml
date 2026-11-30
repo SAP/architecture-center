@@ -59,7 +59,8 @@ jobs:
           echo "files-file=${matched}" >> "${GITHUB_OUTPUT}"
           if [ -s "${matched}" ]; then echo "any=true" >> "${GITHUB_OUTPUT}"; else echo "any=false" >> "${GITHUB_OUTPUT}"; fi
       - name: Grammar check Markdown files
-        continue-on-error: true
+        id: grammar
+        # Findings remain advisory; infrastructure failures must stay visible.
         uses: reviewdog/action-languagetool@afd06e9b0f782c9562c92efffb66a49c09b2b4f4 # v1.23.0
         with:
           github_token: ""
@@ -73,6 +74,8 @@ jobs:
       - name: Job summary
         if: always()
         shell: bash
+        env:
+          GRAMMAR_OUTCOME: ${{ steps.grammar.outcome }}
         run: |
           FILES=()
           if [ "${{ steps.changed.outputs.any }}" = "true" ]; then
@@ -81,7 +84,12 @@ jobs:
           {
             echo "## Grammar check"
             echo ""
-            echo "LanguageTool (en-US) scanned docs/news Markdown for grammar and prose issues. Findings are advisory local diagnostics. The trusted PR-comment workflow limits suggestions to PR changes without exposing a write token to the grammar job."
+            if [ "${GRAMMAR_OUTCOME}" = "success" ]; then
+              echo "LanguageTool (en-US) completed its docs/news Markdown scan. Findings are advisory local diagnostics."
+            else
+              echo "LanguageTool did not complete its scan successfully. Results are unavailable or partial; inspect the grammar step log."
+            fi
+            echo "The trusted PR-comment workflow limits suggestions to PR changes without exposing a write token to the grammar job."
             echo ""
             echo "Changed Markdown files in scope: ${#FILES[@]}"
             echo ""

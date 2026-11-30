@@ -225,14 +225,17 @@ test('artifact resolution selects only this run and attempt and rejects ambiguou
     await assert.rejects(() => execute(api([{ ...selected, size_in_bytes: 8 * 1024 * 1024 + 1 }]), context, core, { env }), /size/);
 });
 
-test('grammar execution is read-only and does not invoke candidate local Actions', () => {
+test('grammar execution stays read-only and leaves infrastructure failures visible', () => {
     const definition = readWorkflow('check-grammar.yml');
     assert.deepEqual(definition.jobs['check-grammar'].permissions, { contents: 'read' });
     assert.ok(!definition.jobs['check-grammar'].steps.some((step) => step.uses?.startsWith('./')));
     const tool = definition.jobs['check-grammar'].steps.find((step) => step.uses?.startsWith('reviewdog/action-languagetool@'));
     assert.equal(tool.with.reporter, 'local');
     assert.equal(tool.with.github_token, '');
-    assert.equal(tool['continue-on-error'], true);
+    assert.notEqual(tool['continue-on-error'], true);
+    assert.notEqual(definition.jobs['check-grammar']['continue-on-error'], true);
+    assert.equal(tool.with.fail_on_error, undefined, 'Proofreading findings remain advisory.');
+    assert.equal(tool.with.fail_level, undefined, 'Infrastructure failure visibility must not turn findings into a merge gate.');
     const reporting = readWorkflow('check-pr-comment.yml');
     assert.ok(reporting.on.workflow_run.workflows.includes('Check Grammar'));
     const trusted = reporting.jobs.comment.steps.find((step) => step.uses?.startsWith('actions/checkout@'));
@@ -251,6 +254,29 @@ test('grammar diagnostics retain only changed lines, bound the output, and prese
     const withoutPatch = grammarFindings('docs/example.md:99:1: useful advice', [{ filename: 'docs/example.md', status: 'modified' }]);
     assert.equal(withoutPatch.total, 1, 'Large omitted API patches retain page-level advice.');
     assert.throws(() => grammarFindings('x'.repeat(MAX_JOB_LOG_BYTES + 1), files), /oversized/);
+});
+
+test('grammar diagnostics retain added plus-prefixed lines and ignore headers outside hunks', () => {
+    const patch = [
+        'diff --git a/docs/example.md b/docs/example.md',
+        '--- a/docs/example.md', '+++ b/docs/example.md',
+        '@@ -0,0 +1,3 @@', '+++New prose', '+Normal prose', '+++ b/content.md',
+        '+++ b/header-after-hunk.md',
+    ].join('\n');
+    const log = [1, 2, 3, 4].map((line) => 'docs/example.md:' + line + ':1: Advice ' + line).join('\n');
+    const report = grammarFindings(log, [{ filename: 'docs/example.md', status: 'added', patch }]);
+    assert.deepEqual(report.findings.map((finding) => finding.line), [1, 2, 3]);
+});
+
+test('grammar changed lines preserve plus text across context, deletions, and later hunks', () => {
+    const patch = [
+        '@@ -5,3 +5,3 @@', ' Context', '---Old prose', '+++New prose', ' Context',
+        '@@ -20 +20,0 @@', '---Removed prose', '+++ b/header.md',
+        '@@ -30 +30 @@', '-Old prose', '+++Last prose',
+    ].join('\n');
+    const log = [5, 6, 7, 20, 30].map((line) => 'docs/example.md:' + line + ':1: Advice ' + line).join('\n');
+    const report = grammarFindings(log, [{ filename: 'docs/example.md', status: 'modified', patch }]);
+    assert.deepEqual(report.findings.map((finding) => finding.line), [6, 30]);
 });
 
 test('bounded artifact previews reject links, path escapes, and oversized files', (t) => {
@@ -283,12 +309,15 @@ test('grammar log downloads are bounded and never forward the GitHub token to si
     await assert.rejects(() => fetchJobLog({ owner: 'SAP', repo: 'architecture-center', jobId: 42, token: 'test-token', fetcher: async () => new Response(null, { status: 302, headers: { location: 'http://untrusted.example' } }) }), /location/);
 });
 
-async function runCommentPublisher(t, stale = false) {
+async function runCommentPublisher(t, {
+    stale = false, checkConclusion = 'success', jobConclusion = 'success',
+    log = 'docs/example.md:1:1: <img src=x onerror=evil()> <!-- forged -->', logFailure = false,
+} = {}) {
     const data = directory(t);
     const sha = 'a'.repeat(40);
     const comments = [];
-    const check = { id: 1, name: 'Check Grammar', status: 'completed', conclusion: 'success', html_url: 'https://github.com/SAP/architecture-center/actions/runs/10', started_at: '2026-11-30T08:00:00Z' };
-    const job = { id: 42, name: 'Check Grammar', status: 'completed', html_url: check.html_url };
+    const check = { id: 1, name: 'Check Grammar', status: 'completed', conclusion: checkConclusion, html_url: 'https://github.com/SAP/architecture-center/actions/runs/10', started_at: '2026-11-30T08:00:00Z' };
+    const job = { id: 42, name: 'Check Grammar', status: 'completed', conclusion: jobConclusion, html_url: check.html_url };
     const expected = { head_branch: 'feature', head_repository: { full_name: 'SAP/architecture-center' } };
     const github = { rest: {
         pulls: { get: async () => ({ data: { head: { sha: stale ? 'b'.repeat(40) : sha, ref: 'feature', repo: { full_name: expected.head_repository.full_name } } } }), listFiles: () => {} },
@@ -306,7 +335,10 @@ async function runCommentPublisher(t, stale = false) {
     const safeRequire = (name) => {
         if (name === 'fs' || name === 'node:path') return require(name);
         assert.equal(name, path.join(data.root, 'trusted-reporting/.github/scripts/pr-check-reporting.js'));
-        return { readBoundedReport, grammarFindings, fetchJobLog: async () => 'docs/example.md:1:1: <img src=x onerror=evil()> <!-- forged -->' };
+        return { readBoundedReport, grammarFindings, fetchJobLog: async () => {
+            if (logFailure) throw new Error('Grammar log unavailable.');
+            return log;
+        } };
     };
     const script = readWorkflow('check-pr-comment.yml').jobs.comment.steps.find((step) => step.name === 'Build and upsert comment').with.script;
     const execute = new AsyncFunction('github', 'context', 'core', 'require', 'process', script);
@@ -329,5 +361,43 @@ test('actual trusted comment script publishes escaped advisory grammar findings'
 });
 
 test('actual trusted comment script skips stale PR revisions before publishing', async (t) => {
-    assert.deepEqual(await runCommentPublisher(t, true), []);
+    assert.deepEqual(await runCommentPublisher(t, { stale: true }), []);
+});
+
+test('actual trusted reporter states no suggestions only after successful grammar execution', async (t) => {
+    const [comment] = await runCommentPublisher(t, { log: '' });
+    assert.ok(comment.body.includes('No grammar suggestions were reported for the changed lines.'));
+    assert.ok(comment.body.includes('All content checks that ran are clean.'));
+});
+
+for (const [checkConclusion, jobConclusion] of [
+    ['failure', 'failure'], ['cancelled', 'cancelled'], ['timed_out', 'timed_out'],
+    ['success', 'failure'], ['failure', 'success'], ['success', null],
+]) {
+    test('actual trusted reporter does not mark grammar ' + checkConclusion + '/' + jobConclusion + ' clean', async (t) => {
+        const [comment] = await runCommentPublisher(t, {
+            checkConclusion, jobConclusion, log: 'Error: LanguageTool server did not start.',
+        });
+        assert.ok(comment.body.includes('The grammar scan did not complete successfully; results are unavailable or partial.'));
+        assert.ok(!comment.body.includes('No grammar suggestions were reported'));
+        assert.ok(!comment.body.includes('All content checks that ran are clean'));
+        assert.ok(comment.body.includes('Grammar findings are advisory.'));
+        assert.ok(comment.body.includes('[Full grammar log]'));
+    });
+}
+
+test('failed grammar execution keeps escaped partial suggestions without a clean summary', async (t) => {
+    const [comment] = await runCommentPublisher(t, { checkConclusion: 'failure', jobConclusion: 'failure' });
+    assert.ok(comment.body.includes('Partial grammar suggestions:'));
+    assert.ok(comment.body.includes('&lt;img'));
+    assert.ok(!comment.body.includes('<img'));
+    assert.ok(!comment.body.includes('All content checks that ran are clean'));
+});
+
+test('unavailable grammar logs are reported as unavailable instead of clean', async (t) => {
+    const [comment] = await runCommentPublisher(t, { logFailure: true });
+    assert.ok(comment.body.includes('Grammar output is unavailable in the summary.'));
+    assert.ok(comment.body.includes('Grammar output is incomplete or unavailable'));
+    assert.ok(!comment.body.includes('No grammar suggestions were reported'));
+    assert.ok(!comment.body.includes('All content checks that ran are clean'));
 });

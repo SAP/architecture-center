@@ -71,9 +71,9 @@ LanguageTool scans the tracked `docs/` and `news/` `.md` files on each run. The 
 The workflow keeps proofreading findings separate from failures:
 
 1. The action is run **without** reviewdog's fail-on-error flag (and exposes no input to turn it on), so reviewdog exits successfully no matter how many findings it reports.
-2. The grammar step also carries `continue-on-error`, so a LanguageTool startup or execution error does not fail the job. Other workflow failures, such as a checkout error, can still appear in Actions and should be investigated.
+2. A LanguageTool startup or execution error fails the job and appears in Actions. This means proofreading did not complete; inspect the step log and rerun after resolving the failure. Other workflow failures, such as a checkout error, also remain visible.
 
-The reported `level` is `warning`; it does not change the pass/fail outcome. The PR summary also treats grammar suggestions and unavailable grammar output as advisory.
+The reported `level` is `warning`; it does not change the pass/fail outcome. The PR summary treats grammar suggestions as advisory and marks failed, cancelled, or unavailable scans as incomplete. Any suggestions from a failed scan are labelled partial. A grammar infrastructure failure does not make this check a required merge gate.
 
 :::tip This one is advisory
 If you see grammar suggestions, treat them as a helpful second read, not a gate. You are free to apply the ones that improve your text and ignore the ones that do not fit (technical phrasing, intentional style, product terminology).

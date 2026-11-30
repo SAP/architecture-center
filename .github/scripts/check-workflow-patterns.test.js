@@ -37,6 +37,9 @@ test('rejects named scalar and block run steps with direct untrusted expressions
         expr('GITHUB.EVENT.ISSUE.BODY'),
         expr("github['event']['pull_request'].title"),
         expr('github.event.workflow_run.head_branch'),
+        expr('github.event.pages[0].page_name'),
+        expr('github.event.release.body'),
+        expr('github.event.release.name'),
         expr('github.head_ref'),
         expr('github.actor'),
         expr('toJSON(github.event)'),
@@ -60,6 +63,58 @@ test('does not scan safe env assignments, comments, or arbitrary action metadata
         '      - run: echo safe',
     ].join('\n');
     assert.deepEqual(ruleNames(commentOnly), []);
+});
+
+test('quoted closing braces and escaped apostrophes cannot hide untrusted context accesses', () => {
+    for (const body of [
+        "format('}}{0}', github.event.issue.body)",
+        "format('escaped apostrophe '' and }}{0}', github['event']['issue'].body)",
+        "format('}}{0}', GITHUB [ 'EVENT' ] [ 'PULL_REQUEST' ].title)",
+    ]) {
+        const expression = expr(body);
+        assert.deepEqual(ruleNames(workflow([{ run: 'echo ' + expression }])), ['WF-SCRIPT-INJECTION'], body);
+        assert.deepEqual(ruleNames(workflow([{ uses: 'actions/github-script@' + SHA, with: { script: 'console.log(' + expression + ');' } }])), ['WF-SCRIPT-INJECTION'], body);
+    }
+});
+
+test('recognizes complete event objects, function arguments, filters, and unknown event fields', () => {
+    for (const body of [
+        'toJSON(github.event.issue)',
+        "format('{0}', github.event.issue)",
+        "join(github.event.*.body, '')",
+        'github.event.*.title',
+        "toJSON(github['event']['pages'])",
+        'toJSON(github.event.release)',
+        'github.event.future_event.user_text',
+        'toJSON(github)',
+        "github[format('{0}', 'event')].issue.body",
+    ]) {
+        assert.deepEqual(ruleNames(workflow([{ run: 'echo ' + expr(body) }])), ['WF-SCRIPT-INJECTION'], body);
+    }
+});
+
+test('context-looking string literals stay data while static bracket access is inspected', () => {
+    for (const body of [
+        "format('github.event.issue.body')",
+        "format('github[''event''][''issue''].body')",
+        "contains('github.event', 'issue.body')",
+        "format('}}{0}', github['sha'])",
+        "format('secrets[''PRIVATE_VALUE'']')",
+    ]) {
+        const warnings = [];
+        assert.deepEqual(auditWorkflow(workflow([{ run: 'echo ' + expr(body) }]), undefined, { onWarning: (warning) => warnings.push(warning) }), [], body);
+        assert.deepEqual(warnings, [], body);
+    }
+    assert.deepEqual(ruleNames(workflow([{ run: 'echo ' + expr("github['event']['issue']['body']") }])), ['WF-SCRIPT-INJECTION']);
+});
+
+test('secret expressions after quoted braces remain advisory without exposing names', () => {
+    for (const body of ["format('}}{0}', secrets['PRIVATE_VALUE'])", 'toJSON(secrets)']) {
+        const warnings = [];
+        assert.deepEqual(auditWorkflow(workflow([{ run: 'echo ' + expr(body) }]), undefined, { onWarning: (warning) => warnings.push(warning) }), []);
+        assert.deepEqual(warnings.map(({ rule }) => rule), ['WF-SECRET-INTERPOLATION']);
+        assert.ok(warnings.every((warning) => !warning.message.includes('PRIVATE_VALUE')));
+    }
 });
 
 test('checks github-script executable inputs without flagging context-based metadata access', () => {
@@ -130,6 +185,19 @@ test('locates mutable action references and inherited alias/merge values at thei
     assert.equal(findings.length, 2);
     assert.ok(findings.every((finding) => finding.rule === 'CI-02' && finding.line === 9 && finding.column === lines[8].indexOf('org/action') + 1));
     assert.notEqual(findings[0].location, findings[1].location);
+});
+
+test('locates an unsafe expression after a safe expression containing quoted braces', () => {
+    const lines = [
+        'on: pull_request', 'permissions: {}', 'jobs:', '  check:',
+        '    runs-on: ubuntu-24.04', '    timeout-minutes: 5', '    steps:',
+        '      - name: Multiple expressions', '        run: |', '          echo safe',
+        '          echo ' + expr("format('}}')") + ' ' + expr("format('}}{0}', github['event']['issue'].body)"),
+    ];
+    const finding = auditWorkflow(lines.join('\n'))[0];
+    assert.equal(finding.rule, 'WF-SCRIPT-INJECTION');
+    assert.equal(finding.line, 11);
+    assert.equal(finding.column, lines[10].lastIndexOf('$') + 1);
 });
 
 test('CLI scans its own workflow and keeps advisory output nonblocking', (t) => {

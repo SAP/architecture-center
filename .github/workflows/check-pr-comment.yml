@@ -139,6 +139,7 @@ jobs:
             ];
             const MAX_BULLETS = 20;
             let grammarAdvisories = 0;
+            let grammarIncomplete = false;
             // Where to send a contributor to understand and resolve each check.
             // Points at the Automated Checks guide in the Community of Practice.
             const DOCS_BASE = 'https://architecture.learning.sap.com/docs/community/automated-checks';
@@ -191,8 +192,10 @@ jobs:
                     totalErrors++;
                 let body;
                 if (name === 'Check Grammar') {
-                    if (cr.status !== 'completed')
+                    if (cr.status !== 'completed') {
+                        grammarIncomplete = true;
                         body = 'Grammar scan is running; advisory results follow when it completes.';
+                    }
                     else {
                         try {
                             const runId = Number(process.env.GRAMMAR_RUN_ID);
@@ -204,6 +207,7 @@ jobs:
                             const job = jobs.find(j => j.name === 'Check Grammar' && j.status === 'completed');
                             if (!job)
                                 throw new Error('No completed grammar job is available.');
+                            const scanSucceeded = cr.conclusion === 'success' && job.conclusion === 'success';
                             const log = await fetchJobLog({ owner: context.repo.owner, repo: context.repo.repo, jobId: job.id, token: core.getInput('github-token', { required: true }) });
                             const files = await github.paginate(github.rest.pulls.listFiles, {
                                 owner: context.repo.owner, repo: context.repo.repo, pull_number: prNumber, per_page: 100,
@@ -213,13 +217,20 @@ jobs:
                             const bullets = report.findings.map(f => '- ' + String.fromCharCode(96) + escCode(f.path + ':' + f.line + ':' + f.column) + String.fromCharCode(96) + ' — ' + esc(f.message));
                             if (report.total > MAX_BULLETS)
                                 bullets.push('- …and ' + (report.total - MAX_BULLETS) + ' more');
-                            body = (bullets.length ? bullets.join('\n') : 'No grammar suggestions were reported for the changed lines.') + '\n\nGrammar findings are advisory. [Full grammar log](' + job.html_url + ').';
-                            if (cr.conclusion !== 'success') {
-                                grammarAdvisories++;
-                                body += '\nThe grammar check did not complete successfully; review its full log.';
+                            if (scanSucceeded) {
+                                body = bullets.length ? bullets.join('\n') : 'No grammar suggestions were reported for the changed lines.';
                             }
+                            else {
+                                grammarIncomplete = true;
+                                grammarAdvisories++;
+                                body = 'The grammar scan did not complete successfully; results are unavailable or partial.';
+                                if (bullets.length)
+                                    body += '\n\nPartial grammar suggestions:\n' + bullets.join('\n');
+                            }
+                            body += '\n\nGrammar findings are advisory. [Full grammar log](' + job.html_url + ').';
                         }
                         catch (error) {
+                            grammarIncomplete = true;
                             grammarAdvisories++;
                             core.warning('Grammar report unavailable: ' + error.message);
                             body = 'Grammar output is unavailable in the summary. See the [check run](' + cr.html_url + '); grammar findings remain advisory.';
@@ -281,7 +292,7 @@ jobs:
             const marker = '<!-- pr-check-summary -->';
             const header = `${marker}\n## 🔎 Content check results\n\n` +
                 (sections.length
-                    ? (grammarAdvisories && !totalErrors ? 'Blocking checks that ran are clean; advisory grammar output appears below.' : totalErrors ? `Found issues in the checks below. Each section links to how to fix it.` : `All content checks that ran are clean. ✅`)
+                    ? (totalErrors ? 'Found issues in the checks below. Each section links to how to fix it.' : grammarIncomplete ? 'Grammar output is incomplete or unavailable; see its advisory status below.' : grammarAdvisories ? 'Blocking checks that ran are clean; advisory grammar output appears below.' : 'All content checks that ran are clean. ✅')
                     : `_No content checks ran for this PR._`) +
                 `\n\n<sub>📖 New to these checks? See the [Automated Checks guide](${DOCS_BASE}) in the Community of Practice.</sub>`;
             const footer = `\n\n<sub>Updated ${new Date().toISOString()} for commit ${headSha.slice(0, 7)}. Fills in as checks finish.</sub>`;

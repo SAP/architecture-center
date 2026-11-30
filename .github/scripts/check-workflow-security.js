@@ -7,7 +7,16 @@ const YAML = require(path.join(__dirname, '../workflows/workflow-security/node_m
 const FULL_SHA = /^[a-f0-9]{40}$/i;
 const PINNED_ACTION = /^[a-z0-9_.-]+\/[a-z0-9_.-]+(?:\/[a-z0-9_./-]+)?@[a-f0-9]{40}$/i;
 const PINNED_DOCKER = /^docker:\/\/[^\s@]+@sha256:[a-f0-9]{64}$/i;
-const PRIVILEGED_EVENTS = new Set(['pull_request_target', 'workflow_run']);
+// These events use base/default-branch context and can access repository secrets
+// or write-capable tokens. Effective permissions still depend on the job. PR
+// review events instead use PR merge refs and follow ordinary PR fork restrictions.
+const PRIVILEGED_EVENTS = new Set([
+    'pull_request_target',
+    'workflow_run',
+    'issue_comment',
+    'discussion',
+    'discussion_comment',
+]);
 const expression = (name) => '$' + '{{' + name + '}}';
 const SAFE_REFS = new Set([
     'github.sha',
@@ -42,22 +51,101 @@ function safeRepository(repository, ref, baseRepository) {
     return /^[a-z0-9_.-]+\/[a-z0-9_.-]+$/i.test(repository) && typeof ref === 'string' && FULL_SHA.test(ref);
 }
 
-// GitHub accepts property access in either dot or string-index form. Inspect
-// expression text, never the values of env variables or arbitrary YAML text.
+function quotedExpressionString(source, start) {
+    const quote = source[start];
+    let value = '';
+    let end = start + 1;
+    while (end < source.length) {
+        if (source[end] === quote) {
+            // GitHub expression strings escape an apostrophe by doubling it,
+            // rather than with a backslash.
+            if (quote === "'" && source[end + 1] === quote) {
+                value += quote;
+                end += 2;
+                continue;
+            }
+            return { value, end: end + 1 };
+        }
+        value += source[end++];
+    }
+    return { value, end };
+}
+
+function expressionTokens(source) {
+    const tokens = [];
+    for (let index = 0; index < source.length;) {
+        const character = source[index];
+        if (/\s/.test(character)) { index++; continue; }
+        if (character === "'" || character === '"') {
+            const literal = quotedExpressionString(source, index);
+            tokens.push({ type: 'string', value: literal.value });
+            index = literal.end;
+        } else if (/[a-z_]/i.test(character)) {
+            const start = index++;
+            while (index < source.length && /[a-z0-9_-]/i.test(source[index])) index++;
+            tokens.push({ type: 'identifier', value: source.slice(start, index).toLowerCase() });
+        } else {
+            tokens.push({ type: 'symbol', value: character });
+            index++;
+        }
+    }
+    return tokens;
+}
+
+// Find GitHub expression boundaries before tokenizing their context accesses.
+// Closing braces inside single-quoted strings are data, not the expression end.
 function expressionBodies(value) {
     if (typeof value !== 'string') return [];
-    return [...value.matchAll(/\$\{\{([\s\S]*?)\}\}/g)].map((match) => ({
-        index: match.index,
-        body: match[1].replace(/\[\s*(['"])([a-z_][a-z0-9_]*)\1\s*\]/gi, '.$2').replace(/\s/g, ''),
-    }));
+    const expressions = [];
+    const opening = '$' + '{{';
+    let cursor = 0;
+    while (cursor < value.length) {
+        const start = value.indexOf(opening, cursor);
+        if (start === -1) break;
+        let end = start + opening.length;
+        while (end < value.length) {
+            if (value[end] === "'") {
+                end = quotedExpressionString(value, end).end;
+            } else if (value[end] === '}' && value[end + 1] === '}') {
+                break;
+            } else end++;
+        }
+        // An unterminated expression cannot run in GitHub Actions.
+        if (end >= value.length) break;
+        expressions.push({ index: start, body: expressionTokens(value.slice(start + opening.length, end)) });
+        cursor = end + 2;
+    }
+    return expressions;
 }
 
-function untrustedExpression(body) {
-    return /\bgithub\.(head_ref|actor)\b|\bgithub\.event\.(issue|pull_request|comment|review|discussion|label|sender|workflow_run)(\.|\[|$)|\bgithub\.event\.(head_commit|commits)\b|\bgithub\.event(?=[),]|$)/i.test(body);
+function contextToken(tokens, index, name) {
+    return tokens[index].type === 'identifier' && tokens[index].value === name && tokens[index - 1]?.value !== '.';
 }
 
-function secretExpression(body) {
-    return /\bsecrets\./i.test(body);
+function contextProperty(tokens, index) {
+    if (tokens[index + 1]?.value === '.') {
+        const property = tokens[index + 2];
+        return property?.type === 'identifier' ? property.value : undefined;
+    }
+    if (tokens[index + 1]?.value === '[' && tokens[index + 2]?.type === 'string' && tokens[index + 3]?.value === ']') {
+        return tokens[index + 2].value.toLowerCase();
+    }
+    // A whole context, wildcard, or dynamic index cannot prove a trusted value.
+    return undefined;
+}
+
+function untrustedExpression(tokens) {
+    return tokens.some((token, index) => {
+        if (!contextToken(tokens, index, 'github')) return false;
+        const property = contextProperty(tokens, index);
+        // All event accesses are data, including complete objects, object filters,
+        // function arguments, and fields added by future event types.
+        return property === undefined || ['event', 'head_ref', 'actor'].includes(property);
+    });
+}
+
+function secretExpression(tokens) {
+    return tokens.some((token, index) => contextToken(tokens, index, 'secrets'));
 }
 
 function mappingValue(node, key, document, seen = new Set()) {
@@ -204,7 +292,7 @@ function auditWorkflow(source, baseRepository = 'SAP/architecture-center', optio
         checkSteps(workflow.runs.steps, 'runs.steps', ['runs', 'steps']);
     } else if (['node12', 'node16', 'node20', 'node24', 'docker'].includes(workflow.runs?.using)) {
         const image = workflow.runs.image;
-        if (workflow.runs.using === 'docker' && typeof image === 'string' && image.startsWith('docker://') && !PINNED_DOCKER.test(image)) {
+        if (workflow.runs.using === 'docker' && typeof image === 'string' && /^docker:\/\//i.test(image) && !PINNED_DOCKER.test(image)) {
             diagnostic('CI-02', 'runs.image', 'External Docker action images must use a SHA-256 digest.', ['runs', 'image']);
         }
         // JavaScript actions and local Dockerfiles have no workflow steps to inspect.

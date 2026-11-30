@@ -51,7 +51,11 @@ test('rejects mutable or malformed external images in local Docker action metada
         'docker://alpine',
         'docker://alpine:latest',
         'docker://alpine:3.21',
+        'DOCKER://alpine:latest',
+        'Docker://alpine:3.21',
         'docker://alpine@sha256:' + 'b'.repeat(63),
+        'DOCKER://alpine@sha256:' + 'b'.repeat(63),
+        'Docker://alpine@sha256:' + 'g'.repeat(64),
         'docker://alpine@sha256:' + 'g'.repeat(64),
         'docker://alpine@sha512:' + 'b'.repeat(64),
     ]) {
@@ -63,7 +67,7 @@ test('rejects mutable or malformed external images in local Docker action metada
 });
 
 test('accepts digest-pinned images and local Dockerfiles in Docker action metadata', () => {
-    for (const image of ['docker://alpine@sha256:' + 'b'.repeat(64), 'Dockerfile', './Dockerfile']) {
+    for (const image of ['docker://alpine@sha256:' + 'b'.repeat(64), 'DOCKER://alpine@sha256:' + 'b'.repeat(64), 'Docker://alpine@sha256:' + 'b'.repeat(64), 'Dockerfile', './Dockerfile']) {
         assert.deepEqual(rules(JSON.stringify(dockerAction(image))), [], image);
     }
 });
@@ -103,6 +107,28 @@ test('rejects dynamic head repositories even with a trusted-looking ref', () => 
 
 test('preserves unprivileged PR validation against a contributor head', () => {
     assert.deepEqual(rules(workflow('pull_request', expr('github.event.pull_request.head.sha'))), []);
+});
+
+test('treats default-branch comment and discussion events as privileged for CI-04 checkout', () => {
+    for (const event of ['issue_comment', 'discussion', 'discussion_comment']) {
+        // A pwn-request checkout of untrusted PR head content must be flagged.
+        assert.deepEqual(rules(workflow(event, 'refs/pull/12/merge')), ['CI-04'], event);
+        assert.deepEqual(rules(workflow(event, expr('github.event.pull_request.head.sha'))), ['CI-04'], event);
+        // Trusted base context under the same events stays clean.
+        for (const ref of [undefined, '', expr('github.sha'), expr('github.ref'), 'main']) {
+            assert.deepEqual(rules(workflow(event, ref, expr('github.repository'))), [], event);
+        }
+    }
+});
+
+test('keeps PR review checkouts consistent with ordinary unprivileged PR validation', () => {
+    for (const event of ['pull_request_review', 'pull_request_review_comment']) {
+        // All of these select PR-controlled content under the same PR event
+        // restrictions; none is falsely classified as trusted base context.
+        for (const ref of [undefined, '', expr('github.sha'), expr('github.ref'), 'refs/pull/12/merge', expr('github.event.pull_request.head.sha')]) {
+            assert.deepEqual(rules(workflow(event, ref, expr('github.repository'))), [], event + ': ' + ref);
+        }
+    }
 });
 
 test('recognizes scalar, array, and mapping event forms and YAML aliases', () => {
@@ -185,14 +211,14 @@ test('CLI enforces image pins in a referenced local Docker action outside .githu
     const fixture = localFixture(t);
     fixture.write('.github/workflows/caller.yml', workflow('workflow_run', undefined, undefined, './actions/inner'));
     fixture.write('actions/inner/Dockerfile', 'FROM scratch');
-    for (const image of ['docker://alpine:latest', 'docker://alpine:3.21']) {
+    for (const image of ['docker://alpine:latest', 'docker://alpine:3.21', 'DOCKER://alpine:latest', 'Docker://alpine@sha256:' + 'b'.repeat(63)]) {
         fixture.write('actions/inner/action.yml', dockerAction(image));
         const result = fixture.run();
         assert.equal(result.status, 1, image + ': ' + result.stdout + result.stderr);
         assert.match(result.stderr, /CI-02.*runs[.]image/);
         assert.ok(result.stderr.includes('actions/inner/action.yml'), result.stderr);
     }
-    for (const image of ['docker://alpine@sha256:' + 'b'.repeat(64), 'Dockerfile', './Dockerfile']) {
+    for (const image of ['docker://alpine@sha256:' + 'b'.repeat(64), 'DOCKER://alpine@sha256:' + 'b'.repeat(64), 'Dockerfile', './Dockerfile']) {
         fixture.write('actions/inner/action.yml', dockerAction(image));
         const result = fixture.run();
         assert.equal(result.status, 0, image + ': ' + result.stdout + result.stderr);
