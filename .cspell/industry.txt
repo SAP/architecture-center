@@ -213,3 +213,7 @@ LanguageTool
 actionlint
 lychee
 FSFE
+Dockerfile
+Dockerfiles
+callee
+callees
