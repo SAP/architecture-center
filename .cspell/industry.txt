@@ -212,6 +212,7 @@ reviewdog
 LanguageTool
 actionlint
 lychee
+SARIF
 FSFE
 Dockerfile
 Dockerfiles

@@ -114,7 +114,7 @@ Changes to the workflow that selects the policy still need maintainer review. Th
 
 After the workflow is available on `dev` and a pull request, including a content-only change, has produced the expected check, add a separate `dev` ruleset requiring `Workflow Security` from GitHub Actions. Retain the existing required checks. The settings payloads and rollout records are maintained outside the source repository.
 
-An administrator can create this rule in [Settings → Rules → Rulesets](https://github.com/SAP/architecture-center/settings/rules). Target the `dev` branch and select `Workflow Security` from GitHub Actions as a required status check.
+An administrator can create this rule under **Settings → Rules → Rulesets** in GitHub. Target the `dev` branch and select `Workflow Security` from GitHub Actions as a required status check.
 
 Keep the returned ruleset ID for subsequent configuration changes or removal. Enabling this rule before the workflow has been deployed would leave pull requests waiting for a check that cannot run. The policy/test jobs use read-only tokens, but the `pull_request` event still takes the calling workflow definition from the proposed change; enforced maintainer review of workflow-definition changes remains necessary.
 

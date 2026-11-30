@@ -446,6 +446,9 @@ jobs:
         with:
           sarif_file: npm-audit.sarif
           category: npm-audit-${{ matrix.toolchain }}
-          checkout_path: ${{ github.workspace }}/policy
+          # The pinned uploader prefers checkout_path's Git HEAD over sha.
+          # Keep this root free of Git metadata so it uses the explicit run SHA;
+          # the trusted base checkout remains separate under policy/.
+          checkout_path: ${{ github.workspace }}
           ref: ${{ github.ref }}
           sha: ${{ github.sha }}

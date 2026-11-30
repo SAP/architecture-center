@@ -59,6 +59,54 @@ test('publisher refuses fork PRs and unreviewed manual branches', () => {
     assert.equal(allowed(context('schedule'), () => true), true);
 });
 
+test('publisher attributes SARIF to the run merge commit while retaining the trusted base checkout', (t) => {
+    const definition = readWorkflow('security-audit.yml').jobs['publish-npm-audit'];
+    const upload = definition.steps.find((step) => step.uses?.startsWith('github/codeql-action/upload-sarif@'));
+    assert.equal(upload.with.sha, '$' + '{{ github.sha }}');
+    assert.equal(upload.with.ref, '$' + '{{ github.ref }}');
+    // The only checkout is trusted base policy under policy/, leaving the
+    // uploader's root without candidate source or its Git metadata.
+    const checkouts = definition.steps.filter((step) => step.uses?.startsWith('actions/checkout@'));
+    assert.equal(checkouts.length, 1);
+    assert.equal(checkouts[0].with.path, 'policy');
+
+    const data = directory(t);
+    const policy = path.join(data.root, 'policy');
+    data.write('policy/trusted-policy.txt', 'Trusted base policy bytes.');
+    const gitEnv = {
+        ...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null',
+        GIT_AUTHOR_NAME: 'Fixture', GIT_AUTHOR_EMAIL: 'fixture@example.invalid',
+        GIT_COMMITTER_NAME: 'Fixture', GIT_COMMITTER_EMAIL: 'fixture@example.invalid',
+    };
+    const git = (args, cwd = policy) => spawnSync('git', args, { cwd, env: gitEnv, encoding: 'utf8', timeout: 10000 });
+    const checkedGit = (args) => {
+        const result = git(args);
+        assert.equal(result.status, 0, result.stderr);
+        return result.stdout.trim();
+    };
+    checkedGit(['init', '--quiet', '--template=']);
+    checkedGit(['add', 'trusted-policy.txt']);
+    checkedGit(['-c', 'commit.gpgsign=false', 'commit', '--quiet', '--no-verify', '-m', 'Trusted base']);
+    const baseSha = checkedGit(['rev-parse', 'HEAD']);
+    const tree = checkedGit(['rev-parse', 'HEAD^{tree}']);
+    const headSha = checkedGit(['commit-tree', tree, '-p', baseSha, '-m', 'PR head']);
+    const runSha = checkedGit(['commit-tree', tree, '-p', baseSha, '-p', headSha, '-m', 'PR merge']);
+    assert.equal(checkedGit(['show', '-s', '--format=%P', runSha]).split(' ').length, 2);
+
+    // Contract of codeql-action@5595ccaf... src/git-utils.ts getCommitOid:
+    // git rev-parse HEAD wins; sha is used only when Git lookup fails. Real
+    // Git repositories reproduce the rejected base-SHA/PR-merge-ref pairing.
+    const uploadCommitOid = (checkoutPath) => {
+        const result = git(['rev-parse', 'HEAD'], checkoutPath);
+        return result.status === 0 ? result.stdout.trim() : runSha;
+    };
+    assert.equal(uploadCommitOid(policy), baseSha, 'The trusted checkout would override the explicit run SHA.');
+    const analysisRoot = upload.with.checkout_path.replace('$' + '{{ github.workspace }}', data.root);
+    assert.equal(uploadCommitOid(analysisRoot), runSha, 'A PR merge ref must be paired with its merge SHA.');
+    assert.equal(checkedGit(['rev-parse', 'HEAD']), baseSha, 'Reporting must not change or check out the candidate revision.');
+    assert.equal(fs.readFileSync(path.join(policy, 'trusted-policy.txt'), 'utf8'), 'Trusted base policy bytes.');
+});
+
 test('actual audit command rejects a new advisory despite tampered candidate policy and allowlist', (t) => {
     const data = directory(t);
     const marker = path.join(data.root, 'candidate-executed');
