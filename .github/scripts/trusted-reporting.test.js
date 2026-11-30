@@ -45,6 +45,19 @@ test('audit execution and candidate tests are read-only while publishing stays s
     assert.equal(download.with['artifact-ids'], '$' + '{{ steps.resolve.outputs.artifact_id }}');
 });
 
+test('publisher preserves baseline audit categories and keeps toolchains distinct', () => {
+    const publish = readWorkflow('security-audit.yml').jobs['publish-npm-audit'];
+    const upload = publish.steps.find((step) => step.uses?.startsWith('github/codeql-action/upload-sarif@'));
+    const expression = upload.with.category;
+    assert.ok(expression.startsWith('$' + '{{') && expression.endsWith('}}'));
+    const resolveCategory = new Function('matrix', 'format', 'return (' + expression.slice(3, -2) + ');');
+    const categories = publish.strategy.matrix.toolchain.map((toolchain) => resolveCategory(
+        { toolchain }, (template, value) => template.replace('{0}', value),
+    ));
+    assert.deepEqual(categories, ['npm-audit', 'npm-audit-wrangler', 'npm-audit-cspell', 'npm-audit-workflow-security']);
+    assert.equal(new Set(categories).size, categories.length, 'Each audited lockfile must retain its own report category.');
+});
+
 test('publisher refuses fork PRs and unreviewed manual branches', () => {
     const expression = readWorkflow('security-audit.yml').jobs['publish-npm-audit'].if.slice(3, -2);
     const allowed = new Function('github', 'always', 'return (' + expression + ');');

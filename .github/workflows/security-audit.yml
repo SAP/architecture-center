@@ -445,7 +445,9 @@ jobs:
         uses: github/codeql-action/upload-sarif@5595ccaf912efad79be6eef63a5619ff05969be3 # v4
         with:
           sarif_file: npm-audit.sarif
-          category: npm-audit-${{ matrix.toolchain }}
+          # Preserve the root category already registered on dev so GitHub can
+          # compare PR alerts with that baseline after reporting job isolation.
+          category: ${{ matrix.toolchain == 'root' && 'npm-audit' || format('npm-audit-{0}', matrix.toolchain) }}
           # The pinned uploader prefers checkout_path's Git HEAD over sha.
           # Keep this root free of Git metadata so it uses the explicit run SHA;
           # the trusted base checkout remains separate under policy/.
