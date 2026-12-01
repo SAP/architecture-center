@@ -15,6 +15,9 @@ on:
       - 'src/_scripts/_update-drawio-links.test.js'
       - 'src/_scripts/_drawio-asset-id.js'
       - 'src/_scripts/_drawio-asset-id.test.js'
+      - 'src/_scripts/_yaml-frontmatter.js'
+      - 'src/_scripts/_yaml-frontmatter-language.js'
+      - 'src/_scripts/_yaml-frontmatter.test.js'
       - 'docusaurus.config.ts'
       - 'src/_scripts/_generate-ref-arch-updates.js'
       - 'src/_scripts/_drawio-assets.test.js'
@@ -35,6 +38,9 @@ on:
       - 'src/_scripts/_update-drawio-links.test.js'
       - 'src/_scripts/_drawio-asset-id.js'
       - 'src/_scripts/_drawio-asset-id.test.js'
+      - 'src/_scripts/_yaml-frontmatter.js'
+      - 'src/_scripts/_yaml-frontmatter-language.js'
+      - 'src/_scripts/_yaml-frontmatter.test.js'
       - 'docusaurus.config.ts'
       - 'src/_scripts/_generate-ref-arch-updates.js'
       - 'src/_scripts/_drawio-assets.test.js'
@@ -110,6 +116,9 @@ jobs:
               src/_scripts/_update-drawio-links.test.js \
               src/_scripts/_drawio-asset-id.js \
               src/_scripts/_drawio-asset-id.test.js \
+              src/_scripts/_yaml-frontmatter.js \
+              src/_scripts/_yaml-frontmatter-language.js \
+              src/_scripts/_yaml-frontmatter.test.js \
               docusaurus.config.ts \
               src/_scripts/_generate-ref-arch-updates.js \
               src/_scripts/_drawio-assets.test.js \
