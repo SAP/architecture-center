@@ -66,7 +66,7 @@ interface PageDataState {
     resetStore: () => void;
 
     // Remote sync actions
-    setBackendConfig: (backendUrl: string, authToken: string, username: string, btpToken?: string | null) => void;
+    setBackendConfig: (backendUrl: string, authToken: string, username: string, sapToken?: string | null) => void;
     fetchDocuments: () => Promise<void>;
     syncDocument: (id: string) => Promise<void>;
     syncOperations: (documentId: string, operations: Operation[]) => Promise<string | null>;
@@ -237,9 +237,9 @@ export const usePageDataStore = create<PageDataState>()(
                 });
             },
 
-            setBackendConfig: (backendUrl, authToken, username, btpToken) => {
+            setBackendConfig: (backendUrl, authToken, username, sapToken) => {
                 console.log('[PageDataStore] Backend configured:', { backendUrl, hasToken: !!authToken, username });
-                set({ backendUrl, authToken, currentUsername: username, sapToken: btpToken ?? null });
+                set({ backendUrl, authToken, currentUsername: username, sapToken: sapToken ?? null });
             },
 
             // Fetch all documents from remote

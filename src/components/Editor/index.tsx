@@ -160,7 +160,7 @@ interface PublishStatus {
 const Editor: React.FC<EditorProps> = ({ onAddNew, onEditMeta }) => {
   const { getActiveDocument, lastSaveTimestamp, deleteDocument, documents, resetStore, updateDocument, isSyncing, syncError, syncOperations, syncArticleOperations } =
     usePageDataStore();
-  const { token, user, btpToken } = useAuth();
+  const { token, user, sapAuthToken } = useAuth();
   const { colorMode } = useColorMode();
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -522,7 +522,7 @@ const Editor: React.FC<EditorProps> = ({ onAddNew, onEditMeta }) => {
       setPublishStatus((prev) => ({ ...prev, stage: 'forking' }));
       const response = await fetch(`${expressBackendUrl}/api/publish`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...(btpToken ? { 'x-sap-token': btpToken } : {}) },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...(sapAuthToken ? { 'x-sap-token': sapAuthToken } : {}) },
         body: JSON.stringify(payloadForPublish),
       });
       const result = await response.json();

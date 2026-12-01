@@ -36,7 +36,7 @@ interface AuthContextType {
     logout: (provider?: 'github' | 'btp' | 'all') => void;
     hasDualLogin: boolean;
     token: string | null;
-    btpToken: string | null;
+    sapAuthToken: string | null;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -59,7 +59,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
                     logout: () => {},
                     hasDualLogin: false,
                     token: null,
-                    btpToken: null,
+                    sapAuthToken: null,
                 }}
             >
                 {children}
@@ -228,7 +228,7 @@ const AuthLogicProvider = ({ children }: { children: ReactNode }) => {
         const initializeAuth = async () => {
             const params = new URLSearchParams(location.search);
             const githubTokenFromUrl = params.get('token');
-            const btpToken = params.get('t');
+            const sapAuthToken = params.get('t');
             const logoutSuccess = params.get('logout');
             const logoutProvider = params.get('provider');
 
@@ -247,18 +247,18 @@ const AuthLogicProvider = ({ children }: { children: ReactNode }) => {
                 // We will re-check tokens which will also schedule the expiry timer
                 checkAuthTokens();
                 // No immediate return or redirect, let the component re-render
-            } else if (btpToken) {
+            } else if (sapAuthToken) {
                 // SECURITY: Immediately clear token from URL to prevent exposure
                 history.replace({ ...location, search: '' });
 
                 // When BTP token is received, save it with expiry
-                authStorage.save({ token: btpToken });
+                authStorage.save({ token: sapAuthToken });
                 try {
                     const BTP_API = siteConfig.customFields.backendUrl as string;
                     const userInfoUrl = new URL(`${BTP_API}/user/getUserInfo`);
                     userInfoUrl.searchParams.append('isNewLogin', 'true');
                     const responseUser = await fetch(userInfoUrl.toString(), {
-                        headers: { Authorization: `Bearer ${btpToken}` },
+                        headers: { Authorization: `Bearer ${sapAuthToken}` },
                         mode: 'cors',
                     });
                     if (responseUser.ok) {
@@ -354,7 +354,7 @@ const AuthLogicProvider = ({ children }: { children: ReactNode }) => {
             window.dispatchEvent(new Event('storage'));
         } else if (provider === 'btp') {
             const authData = authStorage.load();
-            const btpToken = authData?.token;
+            const sapAuthToken = authData?.token;
             authStorage.clear();
             const newUsers = { ...users, btp: null };
             setUsers(newUsers);
@@ -362,7 +362,7 @@ const AuthLogicProvider = ({ children }: { children: ReactNode }) => {
             // Always redirect to base URL for consistency
             const baseRedirectUrl = window.location.origin + baseUrl;
 
-            if (btpToken) {
+            if (sapAuthToken) {
                 // NOTE: We don't pass the token in URL to avoid exposure in browser history/logs
                 // The backend should use session cookies for logout verification
                 const logoutUrl = new URL(`${BTP_API}/user/logout`);
@@ -390,7 +390,7 @@ const AuthLogicProvider = ({ children }: { children: ReactNode }) => {
     const hasDualLogin = !!(users.github && users.btp);
 
     return (
-        <AuthContext.Provider value={{ user, users, loading, logout, hasDualLogin, token, btpToken: users.btp?.token ?? null }}>
+        <AuthContext.Provider value={{ user, users, loading, logout, hasDualLogin, token, sapAuthToken: users.btp?.token ?? null }}>
             {children}
         </AuthContext.Provider>
     );

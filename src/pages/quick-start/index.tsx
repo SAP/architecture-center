@@ -54,7 +54,7 @@ function AuthenticatedQuickStartView() {
     const history = useHistory();
     const { siteConfig } = useDocusaurusContext();
     const baseUrl = siteConfig.baseUrl;
-    const { users, token, btpToken } = useAuth();
+    const { users, token, sapAuthToken } = useAuth();
     const { expressBackendUrl, backendUrl } = siteConfig.customFields as { expressBackendUrl: string; backendUrl: string };
     const [initialized, setInitialized] = useState(false);
     const isSapAuthenticated = users.github?.isSapEmployee === true || users.btp !== null;
@@ -63,14 +63,14 @@ function AuthenticatedQuickStartView() {
     useEffect(() => {
         if (expressBackendUrl && token) {
             const username = users.github?.username || '';
-            setBackendConfig(expressBackendUrl, token, username, btpToken);
+            setBackendConfig(expressBackendUrl, token, username, sapAuthToken);
             if (!initialized) {
                 fetchDocuments().then(() => {
                     setInitialized(true);
                 });
             }
         }
-    }, [expressBackendUrl, token, btpToken, initialized, setBackendConfig, fetchDocuments, users.github]);
+    }, [expressBackendUrl, token, sapAuthToken, initialized, setBackendConfig, fetchDocuments, users.github]);
 
     // After init: if no docs → show ContentTypeDialog; if docs exist but none active → open first
     useEffect(() => {

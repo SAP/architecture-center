@@ -73,11 +73,11 @@ class ApiService {
     this.baseUrl = baseUrl;
   }
 
-  private getAuthHeaders(token: string, btpToken?: string | null): HeadersInit {
+  private getAuthHeaders(token: string, sapAuthToken?: string | null): HeadersInit {
     return {
       'Authorization': `Bearer ${token}`,
       'Content-Type': 'application/json',
-      ...(btpToken ? { 'x-sap-token': btpToken } : {}),
+      ...(sapAuthToken ? { 'x-sap-token': sapAuthToken } : {}),
     };
   }
 
@@ -211,7 +211,7 @@ class ApiService {
     parentId: string,
     file: File,
     isArticle: boolean = false,
-    btpToken?: string | null
+    sapAuthToken?: string | null
   ): Promise<DocumentAsset> {
     const content = await this.fileToBase64(file);
 
@@ -220,7 +220,7 @@ class ApiService {
 
     const response = await fetch(`${this.documentServiceUrl}/${entity}`, {
       method: 'POST',
-      headers: this.getAuthHeaders(token, btpToken),
+      headers: this.getAuthHeaders(token, sapAuthToken),
       body: JSON.stringify({
         ...parentKey,
         mediaType: file.type,
