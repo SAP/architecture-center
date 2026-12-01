@@ -2,6 +2,7 @@
 // resolver. Keep this dependency-free: CI runs its tests before npm ci.
 const { lstatSync, readFileSync, realpathSync } = require('node:fs');
 const { dirname, isAbsolute, join, relative, resolve, sep } = require('node:path');
+const { assertYamlFrontMatterLanguage } = require('./_yaml-frontmatter-language');
 
 const ID_MAX_LENGTH = 64;
 
@@ -77,6 +78,9 @@ function normalizeDocumentFrontMatter(frontMatter, content) {
 }
 
 async function parseDocumentFrontMatter({ filePath, fileContent, defaultParseFrontMatter }) {
+    // Docusaurus also has a JavaScript front-matter engine. Reject executable
+    // declarations before calling it, for docs, news, and Markdown pages alike.
+    assertYamlFrontMatterLanguage(fileContent);
     const parsed = await defaultParseFrontMatter({ filePath, fileContent });
     if (!/(?:^|\/)docs\/ref-arch\//.test(filePath.replace(/\\/g, '/'))) return parsed;
     return {

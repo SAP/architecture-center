@@ -30,6 +30,8 @@ jobs:
 
             - name: Install dependencies
               run: npm ci
+            - name: Validate YAML-only front matter parsing
+              run: node --test src/_scripts/_yaml-frontmatter.test.js
             - name: Run tests
               run: npm test
             - name: Build website
