@@ -266,20 +266,11 @@ const AuthLogicProvider = ({ children }: { children: ReactNode }) => {
                         // Update authStorage with email, which will also update/ensure expiry is set
                         authStorage.update({ email: dataUser.email });
 
-                        // Reload auth data to get the potentially updated expiresAt
-                        const updatedAuthData = authStorage.load();
-                        if (updatedAuthData && updatedAuthData.token) {
-                            const decodedBtpToken = jwtDecode<{ exp?: number; email?: string }>(updatedAuthData.token);
-                            setUser({
-                                username: updatedAuthData.email.split('@')[0],
-                                email: updatedAuthData.email,
-                                provider: 'btp',
-                                expiresAt: decodedBtpToken.exp,
-                            });
-                            if (decodedBtpToken.exp) {
-                                scheduleBtpTokenExpiryCheck(decodedBtpToken.exp);
-                            }
-                        }
+                        // Rebuild auth state immediately so users.btp (with its token) is
+                        // populated right away, instead of waiting for the storage event below.
+                        // Mirrors the GitHub branch above and avoids a transient window where the
+                        // SAP token is missing on the first request after BTP login.
+                        checkAuthTokens();
                     } else {
                         logger.error('Failed to fetch BTP user info');
                         authStorage.clear();
