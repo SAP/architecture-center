@@ -32,14 +32,32 @@ function events(on) {
     return on && typeof on === 'object' ? Object.keys(on) : [];
 }
 
-// Canonical owner/repo[/subpath] identity of a `uses:` reference, independent of
-// the ref and of equivalent path spellings. GitHub resolves actions/checkout/.@sha
+// Canonical owner/repo[/subpath] identity of a REMOTE `uses:` reference, independent
+// of the ref and of equivalent path spellings. GitHub resolves actions/checkout/.@sha
 // and actions/checkout//@sha to the root action, so classification (CI-04 checkout,
-// github-script injection) must collapse '.' and empty path segments before
-// comparing, or those aliases would slip past the exact-name checks.
+// github-script injection) must collapse '.' and empty path segments before comparing,
+// or those aliases would slip past the exact-name checks. Local ('./…') actions are
+// resolved and audited via onLocalUse recursion, not matched against upstream names;
+// returning undefined for them avoids misclassifying e.g. ./actions/checkout as the
+// upstream actions/checkout (a spurious CI-04 / WF-SCRIPT-INJECTION).
 function actionName(uses) {
-    if (typeof uses !== 'string') return undefined;
+    if (typeof uses !== 'string' || uses.startsWith('./')) return undefined;
     return uses.split('@')[0].toLowerCase().split('/').filter((segment) => segment !== '' && segment !== '.').join('/');
+}
+
+// A same-repo reusable workflow or composite action can be referenced either as a
+// local './…' path or by its full canonical path (owner/repo/subpath@sha). Both run
+// the repository's own code, so CI-04/CI-05 privilege propagation must follow both.
+// Map a canonical self-reference to its local-path equivalent so onLocalUse recurses
+// into it; return undefined for anything that is not a same-repo reference.
+function sameRepoLocalPath(uses, baseRepository) {
+    if (typeof uses !== 'string') return undefined;
+    const prefix = baseRepository.toLowerCase() + '/';
+    const target = uses.split('@')[0];
+    if (!target.toLowerCase().startsWith(prefix)) return undefined;
+    const subpath = target.slice(prefix.length);
+    if (!subpath) return undefined;
+    return './' + subpath;
 }
 
 function safeBaseRef(ref) {
@@ -251,6 +269,12 @@ function auditWorkflow(source, baseRepository = 'SAP/architecture-center', optio
         }
         if (typeof uses === 'string' && uses.startsWith('./')) {
             options.onLocalUse?.(uses, privileged, reusableJob);
+        } else {
+            // A canonical same-repo reference runs this repository's own code just
+            // like a './' path; recurse into it so caller privilege propagates and
+            // the callee's checkout/injection surface is audited (CI-04/CI-05).
+            const localEquivalent = sameRepoLocalPath(uses, baseRepository);
+            if (localEquivalent) options.onLocalUse?.(localEquivalent, privileged, reusableJob);
         }
     }
 

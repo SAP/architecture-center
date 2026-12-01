@@ -125,6 +125,19 @@ test('classifies equivalent action-path spellings so CI-04 and injection are not
     assert.deepEqual(rules(workflow('pull_request_target', expr('github.event.pull_request.head.sha'), undefined, 'github/codeql-action/init@' + SHA)), []);
 });
 
+test('does not misclassify local actions whose path resembles an upstream action', () => {
+    // ./actions/checkout is an arbitrary local composite action, NOT actions/checkout;
+    // it is audited via recursion, so it must not draw a spurious CI-04.
+    assert.deepEqual(rules(workflow('pull_request_target', expr('github.event.pull_request.head.sha'), undefined, './actions/checkout')), []);
+    // ./actions/github-script is likewise not the upstream github-script; its with.script
+    // must not be scanned as injectable JS.
+    const localScript = JSON.stringify({
+        on: 'pull_request', permissions: {},
+        jobs: { check: { 'runs-on': 'ubuntu-24.04', steps: [{ uses: './actions/github-script', with: { script: 'console.log("' + expr('github.event.issue.body') + '")' } }] } },
+    });
+    assert.deepEqual(rules(localScript), []);
+});
+
 test('rejects parent-directory checkout and github-script aliases despite full commit pins', () => {
     for (const alias of ['actions/checkout/dist/..@' + SHA, 'actions/checkout/dist/../.@' + SHA, 'Actions/Checkout/dist/..@' + SHA]) {
         const findings = auditWorkflow(workflow('pull_request_target', expr('github.event.pull_request.head.sha'), undefined, alias));
@@ -382,6 +395,32 @@ test('CI-04 inheritance reaches composites called from reusable workflows', (t) 
     assert.equal(result.status, 1, result.stdout + result.stderr);
     assert.match(result.stderr, /CI-04/);
     assert.ok(result.stderr.includes('nested/action.yml'), result.stderr);
+});
+
+test('CI-04 follows a privileged caller through a same-repo reusable workflow referenced by canonical path', (t) => {
+    const fixture = localFixture(t);
+    fixture.write('.github/workflows/reusable.yml', {
+        on: 'workflow_call',
+        jobs: { check: { 'runs-on': 'ubuntu-24.04', steps: [{ uses: checkout, with: { ref: expr('github.event.pull_request.head.sha') } }] } },
+    });
+    // GITHUB_REPOSITORY fixes baseRepository so the canonical self-reference resolves
+    // deterministically regardless of the host environment.
+    const scan = () => spawnSync(process.execPath, [path.join(__dirname, 'check-workflow-security.js'), fixture.root],
+        { encoding: 'utf8', env: { ...process.env, GITHUB_REPOSITORY: 'SAP/architecture-center' } });
+    const canonical = 'SAP/architecture-center/.github/workflows/reusable.yml@' + SHA;
+
+    // Privileged caller using the full canonical path must still propagate privilege
+    // into the callee and flag its untrusted-head checkout.
+    fixture.write('.github/workflows/caller.yml', { on: 'pull_request_target', permissions: {}, jobs: { call: { uses: canonical } } });
+    let result = scan();
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.match(result.stderr, /CI-04/);
+    assert.ok(result.stderr.includes('reusable.yml'), result.stderr);
+
+    // An unprivileged caller referencing the same callee stays clean.
+    fixture.write('.github/workflows/caller.yml', { on: 'pull_request', permissions: {}, jobs: { call: { uses: canonical } } });
+    result = scan();
+    assert.equal(result.status, 0, result.stdout + result.stderr);
 });
 
 test('accepts ordinary local JavaScript and Docker action metadata', (t) => {
