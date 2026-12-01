@@ -45,19 +45,15 @@ function actionName(uses) {
     return uses.split('@')[0].toLowerCase().split('/').filter((segment) => segment !== '' && segment !== '.').join('/');
 }
 
-// A same-repo reusable workflow or composite action can be referenced either as a
-// local './…' path or by its full canonical path (owner/repo/subpath@sha). Both run
-// the repository's own code, so CI-04/CI-05 privilege propagation must follow both.
-// Map a canonical self-reference to its local-path equivalent so onLocalUse recurses
-// into it; return undefined for anything that is not a same-repo reference.
-function sameRepoLocalPath(uses, baseRepository) {
-    if (typeof uses !== 'string') return undefined;
-    const prefix = baseRepository.toLowerCase() + '/';
-    const target = uses.split('@')[0];
-    if (!target.toLowerCase().startsWith(prefix)) return undefined;
-    const subpath = target.slice(prefix.length);
-    if (!subpath) return undefined;
-    return './' + subpath;
+// A canonical reference selects the remote repository at its pinned commit,
+// which can differ from this checkout even when the repository name matches.
+// Identify these references for an explicit review warning, never for local
+// filesystem resolution. Their implementations remain reviewed dependencies.
+function isPinnedSelfReference(uses, baseRepository) {
+    if (typeof uses !== 'string' || !PINNED_ACTION.test(uses)) return false;
+    const components = uses.split('@')[0].split('/');
+    return !components.includes('..') &&
+        (components[0] + '/' + components[1]).toLowerCase() === baseRepository.toLowerCase();
 }
 
 function safeBaseRef(ref) {
@@ -269,12 +265,10 @@ function auditWorkflow(source, baseRepository = 'SAP/architecture-center', optio
         }
         if (typeof uses === 'string' && uses.startsWith('./')) {
             options.onLocalUse?.(uses, privileged, reusableJob);
-        } else {
-            // A canonical same-repo reference runs this repository's own code just
-            // like a './' path; recurse into it so caller privilege propagates and
-            // the callee's checkout/injection surface is audited (CI-04/CI-05).
-            const localEquivalent = sameRepoLocalPath(uses, baseRepository);
-            if (localEquivalent) options.onLocalUse?.(localEquivalent, privileged, reusableJob);
+        } else if (isPinnedSelfReference(uses, baseRepository)) {
+            diagnostic('WF-PINNED-REFERENCE-REVIEW', location,
+                'Canonical references to this repository are pinned external dependencies; their implementation at that commit is not inspected. Review that revision.',
+                parts, 'warning');
         }
     }
 

@@ -397,30 +397,98 @@ test('CI-04 inheritance reaches composites called from reusable workflows', (t) 
     assert.ok(result.stderr.includes('nested/action.yml'), result.stderr);
 });
 
-test('CI-04 follows a privileged caller through a same-repo reusable workflow referenced by canonical path', (t) => {
+function pinnedReferenceFixture(t, kind, pinnedSteps) {
     const fixture = localFixture(t);
-    fixture.write('.github/workflows/reusable.yml', {
-        on: 'workflow_call',
-        jobs: { check: { 'runs-on': 'ubuntu-24.04', steps: [{ uses: checkout, with: { ref: expr('github.event.pull_request.head.sha') } }] } },
+    const filename = kind === 'workflow' ? '.github/workflows/reusable.yml' : '.github/actions/pinned/action.yml';
+    const metadata = (steps) => kind === 'workflow'
+        ? { on: 'workflow_call', permissions: {}, jobs: { check: { 'runs-on': 'ubuntu-24.04', 'timeout-minutes': 5, steps } } }
+        : { runs: { using: 'composite', steps } };
+    fixture.write(filename, metadata(pinnedSteps));
+    const env = {
+        ...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null',
+        GIT_AUTHOR_NAME: 'Fixture', GIT_AUTHOR_EMAIL: 'fixture@example.invalid',
+        GIT_COMMITTER_NAME: 'Fixture', GIT_COMMITTER_EMAIL: 'fixture@example.invalid',
+        GITHUB_REPOSITORY: 'SAP/architecture-center', GITHUB_ACTIONS: 'false',
+    };
+    const git = (args) => {
+        const result = spawnSync('git', args, { cwd: fixture.root, env, encoding: 'utf8', timeout: 10000 });
+        assert.equal(result.status, 0, result.stderr);
+        return result.stdout.trim();
+    };
+    git(['init', '--quiet', '--template=']);
+    git(['add', filename]);
+    git(['-c', 'commit.gpgsign=false', 'commit', '--quiet', '--no-verify', '-m', 'Pinned action source']);
+    const pinnedSha = git(['rev-parse', 'HEAD']);
+    const subpath = kind === 'workflow' ? filename : path.posix.dirname(filename);
+    const canonical = 'SAP/architecture-center/' + subpath + '@' + pinnedSha;
+    const caller = (uses) => ({
+        on: 'pull_request_target', permissions: {},
+        jobs: { call: kind === 'workflow' ? { uses } : { 'runs-on': 'ubuntu-24.04', 'timeout-minutes': 5, steps: [{ uses }] } },
     });
-    // GITHUB_REPOSITORY fixes baseRepository so the canonical self-reference resolves
-    // deterministically regardless of the host environment.
-    const scan = () => spawnSync(process.execPath, [path.join(__dirname, 'check-workflow-security.js'), fixture.root],
-        { encoding: 'utf8', env: { ...process.env, GITHUB_REPOSITORY: 'SAP/architecture-center' } });
-    const canonical = 'SAP/architecture-center/.github/workflows/reusable.yml@' + SHA;
+    fixture.write('.github/workflows/caller.yml', caller(canonical));
+    return {
+        ...fixture, filename, canonical,
+        pinnedSource: () => git(['show', pinnedSha + ':' + filename]),
+        currentSteps: (steps) => fixture.write(filename, metadata(steps)),
+        localCaller: () => fixture.write('.github/workflows/caller.yml', caller('./' + subpath)),
+        scan: () => spawnSync(process.execPath, [path.join(__dirname, 'check-workflow-security.js'), fixture.root],
+            { encoding: 'utf8', env, timeout: 10000 }),
+    };
+}
 
-    // Privileged caller using the full canonical path must still propagate privilege
-    // into the callee and flag its untrusted-head checkout.
-    fixture.write('.github/workflows/caller.yml', { on: 'pull_request_target', permissions: {}, jobs: { call: { uses: canonical } } });
-    let result = scan();
-    assert.equal(result.status, 1, result.stdout + result.stderr);
-    assert.match(result.stderr, /CI-04/);
-    assert.ok(result.stderr.includes('reusable.yml'), result.stderr);
+for (const kind of ['workflow', 'action']) {
+    test('canonical pinned ' + kind + ' does not inherit the current file contents', (t) => {
+        const fixture = pinnedReferenceFixture(t, kind, []);
+        fixture.currentSteps([{ uses: checkout, with: { ref: expr('github.event.pull_request.head.sha') } }]);
+        assert.deepEqual(auditWorkflow(fixture.pinnedSource(), undefined, { privileged: true }), []);
+        const result = fixture.scan();
+        assert.equal(result.status, 0, result.stdout + result.stderr);
+        assert.match(result.stderr, /WF-PINNED-REFERENCE-REVIEW/);
+        assert.doesNotMatch(result.stderr, /CI-04/);
+        fixture.localCaller();
+        const localResult = fixture.scan();
+        assert.equal(localResult.status, 1, localResult.stdout + localResult.stderr);
+        assert.match(localResult.stderr, /CI-04/);
+    });
 
-    // An unprivileged caller referencing the same callee stays clean.
-    fixture.write('.github/workflows/caller.yml', { on: 'pull_request', permissions: {}, jobs: { call: { uses: canonical } } });
-    result = scan();
-    assert.equal(result.status, 0, result.stdout + result.stderr);
+    test('canonical pinned ' + kind + ' reports uninspected historical code even when current code is safe', (t) => {
+        const fixture = pinnedReferenceFixture(t, kind, [{ uses: checkout, with: { ref: expr('github.event.pull_request.head.sha') } }]);
+        fixture.currentSteps([]);
+        assert.deepEqual(auditWorkflow(fixture.pinnedSource(), undefined, { privileged: true }).map(({ rule }) => rule), ['CI-04']);
+        const result = fixture.scan();
+        assert.equal(result.status, 0, result.stdout + result.stderr);
+        assert.match(result.stderr, /WF-PINNED-REFERENCE-REVIEW/);
+        assert.match(result.stderr, /implementation at that commit is not inspected/);
+    });
+
+    for (const change of ['removed', 'renamed']) {
+        test('canonical pinned ' + kind + ' remains valid when the current file is ' + change, (t) => {
+            const fixture = pinnedReferenceFixture(t, kind, []);
+            if (change === 'removed') fs.unlinkSync(path.join(fixture.root, fixture.filename));
+            else fs.renameSync(path.join(fixture.root, fixture.filename), path.join(fixture.root, fixture.filename + '.renamed'));
+            assert.deepEqual(auditWorkflow(fixture.pinnedSource(), undefined, { privileged: true }), []);
+            const result = fixture.scan();
+            assert.equal(result.status, 0, result.stdout + result.stderr);
+            assert.match(result.stderr, /WF-PINNED-REFERENCE-REVIEW/);
+            assert.doesNotMatch(result.stderr, /WF-YAML-VALIDATION/);
+        });
+    }
+}
+
+test('canonical references retain external pin validation and never become local paths', () => {
+    for (const uses of ['SAP/architecture-center@' + SHA, 'SAP/architecture-center/actions/custom@' + SHA]) {
+        const warnings = [];
+        const localUses = [];
+        const source = JSON.parse(workflow('pull_request_target', undefined, undefined, uses));
+        source.jobs.check['timeout-minutes'] = 5;
+        assert.deepEqual(auditWorkflow(JSON.stringify(source), undefined, {
+            onWarning: (finding) => warnings.push(finding), onLocalUse: (...args) => localUses.push(args),
+        }), []);
+        assert.deepEqual(localUses, []);
+        assert.deepEqual(warnings.map(({ rule }) => rule), ['WF-PINNED-REFERENCE-REVIEW']);
+    }
+    assert.deepEqual(rules(workflow('pull_request', undefined, undefined, 'SAP/architecture-center/actions/custom@main')), ['CI-02']);
+    assert.deepEqual(rules(workflow('pull_request', undefined, undefined, 'SAP/architecture-center/actions/../custom@' + SHA)), ['CI-02']);
 });
 
 test('accepts ordinary local JavaScript and Docker action metadata', (t) => {

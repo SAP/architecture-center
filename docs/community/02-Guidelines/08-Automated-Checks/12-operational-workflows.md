@@ -135,6 +135,8 @@ node .github/scripts/check-workflow-security.js
 
 Use environment variables with quoted shell expansion instead of inserting event data directly into script source. These are static policy checks: CI-04 inspects `actions/checkout`, not arbitrary shell `git` commands or helper programs. Static base-repository branches, tags, and commits are treated as maintainer-selected; their branch-protection rules are not verified. The scanner follows local callees but does not inspect external reusable-workflow implementations. It also does not validate job or service container images or `FROM` references inside local Dockerfiles. A full SHA makes external code immutable; maintainers still need to review what that code does.
 
+Recursive inspection applies to calls using `./...` paths in the checkout. Canonical `owner/repo/path@SHA` references retain their selected revision and are validated as external dependencies, including references to this repository. Their implementations remain a maintainer review step. The scanner emits `WF-PINNED-REFERENCE-REVIEW` for these pinned references to this repository; it does not substitute the current checkout for the selected commit.
+
 ### REUSE compliance
 
 The `reuse-check.yml` workflow runs the [FSFE REUSE tool](https://reuse.software/), which verifies that every file carries clear license and copyright information. It is a **manual** check (`workflow_dispatch`), used to verify compliance on demand rather than on every change.
