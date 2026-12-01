@@ -108,7 +108,7 @@ jobs:
       - name: Check external links
         id: lychee
         if: steps.scope.outputs.skip != 'true'
-        uses: lycheeverse/lychee-action@f613c4a64e50d792e0b31ec34bbcbba12263c6a6 # v2.3.0
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
           # --accept 100..=403,405..=409,411..=999 accepts every HTTP status code
           # EXCEPT 404 (Not Found) and 410 (Gone), so only a definitively dead
@@ -156,7 +156,7 @@ jobs:
       # an artifact for the PR-comment aggregator (check-pr-comment.yml) to pick up.
       - name: Upload findings for PR comment
         if: always() && steps.scope.outputs.skip != 'true'
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: pr-findings-ext-links
           path: ./lychee/out.md
