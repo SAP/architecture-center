@@ -10,7 +10,7 @@ import ContentTypeDialog, { ContentType } from '@site/src/components/ContentType
 import ArticleFormDialog from '@site/src/components/ArticleFormDialog';
 import { useAuth } from '@site/src/context/AuthContext';
 import Header from '@site/src/components/CustomHeader/Header';
-import { BusyIndicator, Button, Card, Dialog, FlexBox, Icon, Text, Title } from '@ui5/webcomponents-react';
+import { Bar, BusyIndicator, Button, Card, Dialog, FlexBox, Icon, Text, Title } from '@ui5/webcomponents-react';
 import useIsMobile from '@site/src/hooks/useIsMobile';
 
 function EditorComponent({ onAddNew, onEditMeta }: { onAddNew: (parentId?: string | null) => void; onEditMeta?: () => void }) {
@@ -108,6 +108,14 @@ function AuthenticatedQuickStartView() {
     // Redirect a GitHub-only user through BTP SSO, then resume on return
     const handleSapLogin = useCallback(() => {
         sessionStorage.setItem('pendingAction', 'openArticle');
+        const originUri = encodeURIComponent(`${window.location.origin}${window.location.pathname}`);
+        window.location.href = `${backendUrl}/user/login?origin_uri=${originUri}&provider=btp`;
+    }, [backendUrl]);
+
+    // Re-authenticate after a session expiry WITHOUT forcing the new-article form.
+    // The user should land back on whatever they were working on (their existing editor),
+    // so we deliberately do NOT set the 'openArticle' pendingAction here.
+    const handleSessionReauth = useCallback(() => {
         const originUri = encodeURIComponent(`${window.location.origin}${window.location.pathname}`);
         window.location.href = `${backendUrl}/user/login?origin_uri=${originUri}&provider=btp`;
     }, [backendUrl]);
@@ -288,21 +296,21 @@ function AuthenticatedQuickStartView() {
             <Dialog
                 open={sapOnlyDialogOpen}
                 headerText="SAP account required"
-                footer={<Button design="Emphasized" onClick={() => {
+                footer={<Bar endContent={<Button design="Emphasized" onClick={() => {
                     setSapOnlyDialogOpen(false);
                     if (documents.length === 0) {
                         setIsContentTypeOpen(true);
                     }
-                }}>OK</Button>}
+                }}>OK</Button>} />}
             >
                 <Text>Creating an article requires signing in with your SAP account. Please try again using your SAP credentials.</Text>
             </Dialog>
             <Dialog
                 open={sessionExpired}
                 headerText="Session expired"
-                footer={<Button design="Emphasized" onClick={handleSapLogin}>Sign in with SAP</Button>}
+                footer={<Bar endContent={<Button design="Emphasized" onClick={handleSessionReauth}>Sign in with SAP</Button>} />}
             >
-                <Text>Your SAP session has expired. Please sign in with SAP again to continue.</Text>
+                <Text>Session expired. Sign in with SAP to continue.</Text>
             </Dialog>
             <ArticleFormDialog
                 open={isArticleFormOpen}

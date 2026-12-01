@@ -489,6 +489,7 @@ export const usePageDataStore = create<PageDataState>()(
                             );
 
                             if (!patchResponse.ok) {
+                                if (patchResponse.status === 403) set({ sessionExpired: true });
                                 throw new Error(`Failed to sync article: ${patchResponse.statusText}`);
                             }
 
