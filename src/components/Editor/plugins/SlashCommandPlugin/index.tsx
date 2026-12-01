@@ -555,15 +555,17 @@ export default function SlashCommandPlugin() {
   );
 
   const filteredOptions = useMemo(() => {
-    if (!queryString) return allCommands;
+    const isArticle = getActiveDocument()?.isArticle ?? false;
+    const available = isArticle ? allCommands.filter((c) => c.id !== 'drawio') : allCommands;
+    if (!queryString) return available;
     const query = queryString.toLowerCase();
-    return allCommands.filter(
+    return available.filter(
       (option) =>
         option.name.toLowerCase().includes(query) ||
         option.keywords.some((keyword) => keyword.includes(query)) ||
         option.description?.toLowerCase().includes(query)
     );
-  }, [allCommands, queryString]);
+  }, [allCommands, queryString, getActiveDocument]);
 
   const closeMenu = useCallback(() => {
     setIsOpen(false);
