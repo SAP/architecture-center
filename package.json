@@ -33,7 +33,7 @@
     },
     "overrides": {
         "glob": "^14.0.7",
-        "minimatch": "^11.0.4",
+        "minimatch": "^11.0.10",
         "rimraf": "^4.0.0",
         "mermaid": "^11.9.0",
         "serialize-javascript": "^7.0.4",
