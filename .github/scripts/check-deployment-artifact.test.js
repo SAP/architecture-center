@@ -33,6 +33,23 @@ test('accepts a valid static artifact, including Draw.io assets and hidden stati
     assert.equal(existsSync(join(f.build, 'assets/files/architecture-137800-aabbcc.drawio')), true);
 });
 
+test('rejects an empty directory at creation, matching what verification rejects', (t) => {
+    const f = fixture(t);
+    // A build with no empty directories creates and verifies cleanly.
+    const digest = f.create();
+    assert.equal(verifyArtifact(f.artifact, digest), 4);
+    rmSync(f.manifest);
+    // Introduce a file-less directory. Creation must now fail fast and locally
+    // rather than succeed and leave verification to reject it after upload.
+    mkdirSync(join(f.build, 'assets', 'empty-section'), { recursive: true });
+    assert.throws(() => f.create(), /must not contain empty directories/);
+    // Create and verify agree: a manifest that omits the empty directory (as the
+    // old creation path silently did) is still rejected by verification.
+    const legacyManifest = JSON.stringify({ version: 1, files: inspectSite(f.build).files }) + '\n';
+    writeFileSync(f.manifest, legacyManifest);
+    assert.throws(() => verifyArtifact(f.artifact, hash(legacyManifest)), /changed, missing, or extra content/);
+});
+
 test('manifest bytes are deterministic for equivalent content', (t) => {
     const a = fixture(t);
     const b = fixture(t);
