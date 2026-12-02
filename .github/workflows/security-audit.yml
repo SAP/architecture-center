@@ -139,7 +139,7 @@ jobs:
 
           echo "✅ No suspicious patterns detected."
       - name: Set up Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: "24"
       - name: Run and enforce npm audit
@@ -168,7 +168,7 @@ jobs:
       - name: Upload raw npm audit report
         id: audit-report
         if: ${{ always() && hashFiles('candidate/npm-audit.json') != '' }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: npm-audit-root-${{ github.run_id }}-${{ github.run_attempt }}
           path: candidate/npm-audit.json
@@ -225,7 +225,7 @@ jobs:
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Set up Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: "24"
       - name: Run and enforce isolated npm audit
@@ -254,7 +254,7 @@ jobs:
       - name: Upload raw npm audit report
         id: audit-report
         if: ${{ always() && hashFiles('candidate/npm-audit.json') != '' }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: npm-audit-${{ matrix.toolchain }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: candidate/npm-audit.json
@@ -323,7 +323,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Dependency Review
-        uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           fail-on-severity: high
           deny-licenses: AGPL-3.0-only, AGPL-3.0-or-later, GPL-2.0-only, GPL-2.0-or-later, GPL-3.0-only, GPL-3.0-or-later
@@ -339,7 +339,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: "24"
       - name: Install isolated parser for policy tests
@@ -373,7 +373,7 @@ jobs:
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Set up Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: "24"
       - name: Validate proposed allowlist schema with trusted code
@@ -432,7 +432,7 @@ jobs:
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Set up Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: "24"
       - name: Resolve exact same-run audit artifact
@@ -492,7 +492,7 @@ jobs:
             fs.writeFileSync(path.join(process.env.GITHUB_WORKSPACE, 'npm-audit.sarif'), JSON.stringify(sarif));
       - name: Upload npm audit SARIF
         if: ${{ steps.resolve.outputs.artifact_id != '' }}
-        uses: github/codeql-action/upload-sarif@5595ccaf912efad79be6eef63a5619ff05969be3 # v4
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           sarif_file: npm-audit.sarif
           # Preserve the root category already registered on dev so GitHub can

@@ -96,7 +96,7 @@ jobs:
       # GitHub's API rate limit when checking github.com links.
       - name: Link Checker
         id: lychee
-        uses: lycheeverse/lychee-action@f613c4a64e50d792e0b31ec34bbcbba12263c6a6 # v2.3.0
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
           fail: true
           # --exclude-loopback skips localhost/127.0.0.1 links.
