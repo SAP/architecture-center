@@ -154,10 +154,9 @@ Implementation was prepared against local dev commit e7b468539.
 | New dependency advisories | None reported for fast-check or pure-rand by npm audit. |
 | Scorecard recognition | All four target files contain the supported direct fast-check import. Published 10/10 remains to be verified after merge and scan refresh. |
 
-The repository-wide npm audit still reports 33 advisories (10 moderate,
-22 high, 1 critical) in existing dependencies. This implementation leaves
-those package versions and the existing audit enforcement unchanged; the
-fuzzing work does not remediate that separate backlog.
+The initial dependency snapshot reported 33 npm advisories. The CI repairs
+below update the affected packages; the latest CI-equivalent root and Wrangler
+audits report zero vulnerabilities. The npm audit allowlist remains unchanged.
 
 The changes are prepared locally and have not been committed or pushed.
 
@@ -181,3 +180,37 @@ filesystem, and webpack rebuild tests verify this correction.
 The localhost HTTP test initially required sandbox escalation, and the first
 temporary site build lacked Git history. Both environment issues were resolved
 for validation; no production deployment or repository-settings change was made.
+
+## PR check repairs — 2 December 2026
+
+PR 1564's Node 22/24 fuzzing and site-build checks passed. Its failed checks
+were dependency audit findings and ShellCheck SC2155 in the scheduled seed
+command. The date assignment and export now run separately so a failed date
+command keeps its exit status instead of being masked by export.
+
+Compatible security patches are locked without weakening the audit policy:
+
+| Package | Locked version |
+| --- | --- |
+| minimatch | 11.0.10 |
+| http-proxy-middleware | 2.0.12 |
+| websocket-driver | 0.8.3 |
+| websocket-extensions | 0.3.0 |
+| ws, existing v7 consumer | 7.5.14 |
+| ws, existing v8 consumers and isolated Wrangler | 8.23.1 |
+| terser | 5.51.4 |
+
+Glob stays at 14.0.7 and Wrangler stays at 4.168.0. Root WebSocket overrides
+retain the consumers' existing major versions. The isolated Wrangler override
+replaces Miniflare's vulnerable exact ws pin.
+
+Validation passed with CI's isolated audit-directory settings: both reports
+contain zero vulnerabilities and both trusted audit-policy runs pass with the
+unchanged empty allowlist. Actionlint with ShellCheck enabled passes. The
+actual workflow shell step succeeds for PR/schedule cases and exits with a
+failing date command's status. All 23 fuzz properties pass on Node 22/24, all
+16 runner integration tests pass, all 51 application tests pass, and a complete
+production build passes using the patched graph. A real localhost proxy,
+SockJS/WebSocket handshake, and echo verify transport API compatibility.
+Wrangler's version and Pages deploy help checks pass with credentials absent
+and telemetry disabled.

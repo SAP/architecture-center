@@ -55,6 +55,7 @@ jobs:
         shell: bash
         run: |
           if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
-            export FUZZ_SEED="$(date -u +%Y%m%d)"
+            FUZZ_SEED="$(date -u +%Y%m%d)"
+            export FUZZ_SEED
           fi
           npm run test:fuzz
