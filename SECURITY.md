@@ -67,6 +67,7 @@ This project is a continuously deployed static website with no versioned release
 - Making `Workflow Security` required on `dev` is a separate repository-settings rollout after the implementation has been merged and the check has been verified. The checked-in workflow does not itself activate that requirement.
 - Npm audits and proposed-policy tests run read-only. Enforcement uses the trusted base script and allowlist; a fresh publisher validates raw JSON and regenerates SARIF without executing candidate code. Grammar runs read-only and reports advisory data through the trusted comment workflow.
 - Front matter is restricted to safe YAML. The Docusaurus hook rejects other language declarations before its default parser runs. Production verifies a static-site manifest and current main before passing Cloudflare credentials to Wrangler.
+- Security fuzzing uses bounded fast-check properties for SVG metadata escaping and watermark assembly, YAML-only front matter parsing, drawio document-id filename resolution, and deployment artifact integrity. Node 22/24 CI runs include real CLI checks and controls that prove copied security regressions are detected. See the [fuzzing guide](.github/fuzzing/README.md) for scope, resource limits, and seed replay.
 - Production build configuration uses public repository variables; only deployment references the credential-bearing environment. Environment and ownership protections are configured separately in GitHub repository settings. Operational settings payloads and rollout records are maintained outside the source repository.
 - Supply-chain posture is tracked publicly via the [OpenSSF Scorecard](https://scorecard.dev/viewer/?uri=github.com/SAP/architecture-center).
 
@@ -85,7 +86,6 @@ The following are accepted as low residual risk until an upstream fix ships (mon
 
 The following OpenSSF Scorecard checks do not apply to a static content website and are intentionally not pursued:
 
-- **Fuzzing** — there is no runtime input-parsing, network, or binary attack surface to fuzz.
 - **Packaging / Signed-Releases** — nothing is published to a registry and no release artifacts are cut; delivery is static-asset deployment over HTTPS with integrity provided by the hosting platforms.
 
 ### Branch-Protection posture
