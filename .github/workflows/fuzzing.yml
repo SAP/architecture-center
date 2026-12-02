@@ -1,0 +1,60 @@
+name: Security Fuzzing
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+  schedule:
+    - cron: '31 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fuzz:
+    name: Security Fuzzing (Node ${{ matrix.node }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22', '24']
+    steps:
+      - name: Checkout proposed code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Install locked dependencies without lifecycle scripts
+        run: npm ci --ignore-scripts --no-fund
+
+      - name: Verify fuzz runner and end-to-end test integration
+        run: node --test .github/fuzzing/runner.test.js
+
+      - name: Verify asset identity and downloads end to end
+        env:
+          DRAWIO_EXPORT_E2E: '1'
+        run: node --test src/_scripts/_drawio-asset-id.test.js src/_scripts/_drawio-assets.test.js
+
+      - name: Fuzz security boundaries
+        env:
+          FUZZ_NUM_RUNS: ${{ github.event_name == 'schedule' && '3000' || '500' }}
+        # The scheduled seed changes daily; logged seeds reproduce failures.
+        # PR runs always use the deterministic seed defined in config.js.
+        shell: bash
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            export FUZZ_SEED="$(date -u +%Y%m%d)"
+          fi
+          npm run test:fuzz
