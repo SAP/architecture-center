@@ -7,12 +7,46 @@ on:
     branches: [dev]
     paths:
       - '**.drawio'
+      - 'src/_scripts/_export-drawios/**'
+      - 'src/plugins/asset-types/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'src/_scripts/_update-drawio-links.js'
+      - 'src/_scripts/_update-drawio-links.test.js'
+      - 'src/_scripts/_drawio-asset-id.js'
+      - 'src/_scripts/_drawio-asset-id.test.js'
+      - 'src/_scripts/_yaml-frontmatter.js'
+      - 'src/_scripts/_yaml-frontmatter-language.js'
+      - 'src/_scripts/_yaml-frontmatter.test.js'
+      - 'docusaurus.config.ts'
+      - 'src/_scripts/_generate-ref-arch-updates.js'
+      - 'src/_scripts/_drawio-assets.test.js'
+      - 'src/_scripts/_deploy-cloudflare.zsh'
+      - 'src/_scripts/_deploy-cloudflare.test.js'
+      - '.github/workflows/deploy-to-cloudflare.yml'
       - '.github/actions/changed-files/action.yml'
       - '.github/workflows/check-drawio-file.yml'
   push:
     branches: [dev]
     paths:
       - '**.drawio'
+      - 'src/_scripts/_export-drawios/**'
+      - 'src/plugins/asset-types/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'src/_scripts/_update-drawio-links.js'
+      - 'src/_scripts/_update-drawio-links.test.js'
+      - 'src/_scripts/_drawio-asset-id.js'
+      - 'src/_scripts/_drawio-asset-id.test.js'
+      - 'src/_scripts/_yaml-frontmatter.js'
+      - 'src/_scripts/_yaml-frontmatter-language.js'
+      - 'src/_scripts/_yaml-frontmatter.test.js'
+      - 'docusaurus.config.ts'
+      - 'src/_scripts/_generate-ref-arch-updates.js'
+      - 'src/_scripts/_drawio-assets.test.js'
+      - 'src/_scripts/_deploy-cloudflare.zsh'
+      - 'src/_scripts/_deploy-cloudflare.test.js'
+      - '.github/workflows/deploy-to-cloudflare.yml'
       - '.github/actions/changed-files/action.yml'
       - '.github/workflows/check-drawio-file.yml'
 
@@ -25,7 +59,7 @@ jobs:
   check-drawio-file:
     name: Check drawio Files
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -42,6 +76,68 @@ jobs:
         with:
           pathspec: '.'
           filter-regex: '\.drawio$'
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: '24'
+
+      - name: Ensure Zsh is available for deployment regression tests
+        run: |
+          if ! command -v zsh >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install --yes --no-install-recommends zsh
+          fi
+
+      - name: Test Draw.io artifact pipeline
+        run: |
+          node --check src/_scripts/_export-drawios/_export.js
+          node --check src/_scripts/_drawio-asset-id.js
+          npm run test:drawio
+
+      - name: Verify Draw.io exporter end to end
+        shell: bash
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          # Resolve a diff base that works for both pull_request (base ref set)
+          # and push to dev (base ref empty: use the pushed-from commit, else HEAD^).
+          if [ -n "${GITHUB_BASE_REF}" ]; then
+            RANGE="origin/${GITHUB_BASE_REF}...HEAD"
+          elif [ -n "${BEFORE_SHA}" ] && git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
+            RANGE="${BEFORE_SHA}...HEAD"
+          else
+            RANGE="HEAD^...HEAD"
+          fi
+          # Run real Docker rendering and the full fixture export pipeline when
+          # its code, dependencies, asset rules, or deployment wiring change.
+          if git diff --quiet "${RANGE}" -- \
+              src/_scripts/_export-drawios \
+              src/_scripts/_update-drawio-links.js \
+              src/_scripts/_update-drawio-links.test.js \
+              src/_scripts/_drawio-asset-id.js \
+              src/_scripts/_drawio-asset-id.test.js \
+              src/_scripts/_yaml-frontmatter.js \
+              src/_scripts/_yaml-frontmatter-language.js \
+              src/_scripts/_yaml-frontmatter.test.js \
+              docusaurus.config.ts \
+              src/_scripts/_generate-ref-arch-updates.js \
+              src/_scripts/_drawio-assets.test.js \
+              src/_scripts/_deploy-cloudflare.zsh \
+              src/_scripts/_deploy-cloudflare.test.js \
+              src/plugins/asset-types \
+              package.json package-lock.json \
+              .github/workflows/check-drawio-file.yml \
+              .github/workflows/deploy-to-cloudflare.yml; then
+            node --test src/_scripts/_export-drawios/docker-export.test.js
+          else
+            npm ci --ignore-scripts
+            # Warm the renderer image up front so the e2e's per-run subprocess
+            # timeout covers rendering only, not a cold ~1 GB image pull.
+            DRAWIO_IMAGE=$(node -e "process.stdout.write(require('./src/_scripts/_export-drawios/docker-export').DRAWIO_IMAGE)")
+            docker pull "${DRAWIO_IMAGE}"
+            DRAWIO_DOCKER_SMOKE=1 node --test src/_scripts/_export-drawios/docker-export.test.js
+            npm run test:drawio:e2e
+          fi
 
       - name: List changed drawio files
         id: list

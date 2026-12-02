@@ -1,6 +1,7 @@
 const lightCodeTheme = require('prism-react-renderer').themes.github;
 const darkCodeTheme = require('prism-react-renderer').themes.vsDark;
 import drawioResources from './src/plugins/drawio-resources/index.js';
+import documentIds from './src/_scripts/_drawio-asset-id.js';
 import { configRedirects } from './src/constant/config-plugin-client-redirects';
 import type { Config } from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
@@ -27,6 +28,7 @@ const config: Config = {
     onDuplicateRoutes: 'throw',
     onBrokenAnchors: 'warn',
     markdown: {
+        parseFrontMatter: documentIds.parseDocumentFrontMatter,
         mermaid: true,
         hooks: {
             onBrokenMarkdownLinks: 'throw',
@@ -44,7 +46,6 @@ const config: Config = {
     plugins: [
         [require.resolve('docusaurus-plugin-image-zoom'), {}],
         './src/plugins/init-ui5-theme',
-        './src/plugins/page-mapping-generator',
         './src/plugins/docs-feed-generator',
         './src/plugins/tags-generator',
         './src/plugins/tags-plugin',

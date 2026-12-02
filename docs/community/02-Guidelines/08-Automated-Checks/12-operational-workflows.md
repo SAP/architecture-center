@@ -23,7 +23,7 @@ unlisted: false
 contributors:
 last_update:
   author: cernus76
-  date: 2026-10-15
+  date: 2026-11-30
 ---
 
 Most pages in this section describe the **content checks** that run on your pull request and give you line-by-line feedback. This page is different: it tours the **operational workflows** that build the site, publish it, and keep the supply chain healthy.
@@ -54,10 +54,10 @@ The `deploy-to-cloudflare.yml` workflow is the one that updates the public produ
 
 - fetches contributor details from the GitHub API,
 - exports the Draw.io diagrams to SVG (and caches them to speed up later runs),
-- builds the site with the backend environment configuration, and
+- builds the site with public backend configuration from repository variables, and
 - rewrites Draw.io links to their hashed URLs.
 
-The finished build is then published to Cloudflare Pages. For how diagrams are authored and exported, see the [diagramming guide](../06-diagrams.md).
+The finished build is uploaded with a manifest. Deployment selects the exact artifact, verifies every file hash and the static-site structure, and rejects missing/extra content, symlinks, or unexpected Pages worker content. Only the deploy job references the production environment; credentials are passed after verification and a check against current main. Deliberate rollback uses a reviewed revert PR to main. For how diagrams are authored and exported, see the [diagramming guide](../06-diagrams.md).
 
 ### Deploy to GitHub Pages (manual)
 
@@ -69,13 +69,14 @@ As a contributor you never need to run these yourself. Merging an approved chang
 
 ## Security and supply chain
 
-These workflows protect the project from vulnerable dependencies and risky workflow changes. Three run automatically; one is manual.
+These workflows protect the project from vulnerable dependencies and risky workflow changes. Most run automatically; REUSE compliance is manual.
 
 | Workflow | File | Trigger | Purpose |
 | --- | --- | --- | --- |
 | CodeQL | `codeql.yml` | Push and PRs to `dev`, plus a weekly schedule | Static code scanning for JavaScript/TypeScript and GitHub Actions. |
 | Scorecard | `scorecard.yml` | Push to `dev`, weekly, and branch-protection changes | OpenSSF supply-chain security scoring. |
 | Security Audit | `security-audit.yml` | PRs touching dependencies or workflows, plus weekly and manual | Audits npm scripts, runs `npm audit`, lints workflows, and reviews dependencies. |
+| Workflow Security | `workflow-security.yml` | Every PR to `dev` or `main`, pushes to those branches, weekly, and manual | Applies the trusted workflow policy to proposed YAML and tests scanner changes separately. |
 | Security Headers | `check-security-headers.yml` | PRs and pushes to `dev` touching `vercel.json`, the security-headers plugin, or the header generator | Verifies the committed `vercel.json` still matches the single source of truth. |
 | REUSE compliance | `reuse-check.yml` | Manual run only | Checks license and copyright compliance. |
 
@@ -89,16 +90,52 @@ The `scorecard.yml` workflow runs the [OpenSSF Scorecard](https://github.com/oss
 
 ### Security Audit
 
-The `security-audit.yml` workflow is the one most likely to touch your pull request, but only if your change modifies `package.json`, `package-lock.json`, or anything under `.github/workflows/`. It also runs weekly and can be started manually. It bundles several checks:
+The `security-audit.yml` workflow runs when a pull request to `dev` or `main` changes dependencies, audit policy files, workflow files, or local action metadata. Its path filters also include the scanner scripts and files under `.github/actions/`. It runs weekly and can be started manually. It bundles several checks:
 
 - **Audit npm scripts**: inspects `package.json` for dangerous lifecycle hooks (such as `preinstall`, `postinstall`, `prepare`) and suspicious command patterns, and flags scripts that pull in and execute code.
-- **npm audit**: runs [`npm audit`](https://docs.npmjs.com/cli/commands/npm-audit) to surface known vulnerabilities in dependencies and uploads the results to the code-scanning dashboard. On a pull request from a fork the dashboard upload is skipped (the token is read-only), but the audit output and job summary still appear.
-- **Audit workflows**: lints every workflow with [actionlint](https://github.com/rhysd/actionlint) and checks for risky patterns, for example unpinned third-party actions or missing permission blocks.
+- **npm audit**: runs with read-only permissions and rejects registry or parser failures and new high/critical advisories. Enforcement uses the base-branch script and expiring allowlist, so a candidate exception cannot waive it before review. A fresh publisher validates raw data and regenerates SARIF for the code-scanning dashboard. Forks retain logs and summaries while dashboard upload is skipped. Proposed policy tests are separate and read-only.
+- **Audit workflows**: lints every workflow with [actionlint](https://github.com/rhysd/actionlint). Workflow security policy enforcement runs in the separate Workflow Security workflow described below.
 - **Dependency Review**: on pull requests, uses [GitHub's dependency-review action](https://github.com/actions/dependency-review-action) to block newly introduced dependencies that carry high-severity vulnerabilities or disallowed (strong copyleft) licenses.
 
 :::warning If you add or update a dependency
 Expect the Security Audit to run on your pull request. If it reports a high-severity vulnerability or a disallowed license, the dependency-review step will fail and the maintainers will ask you to pick a different package or version. This is normal, and it keeps the project's dependency tree clean.
 :::
+
+### Workflow Security
+
+The `workflow-security.yml` workflow runs on **every pull request to `dev` or `main`**, including content-only changes. It has no PR path filter, so its check can be required without leaving unrelated pull requests waiting for a skipped workflow. It also runs on pushes to those branches, weekly, and manually. Its two jobs have `contents: read` permissions:
+
+- **Workflow Security** reads the proposed workflow and local action YAML as data. On a pull request, the scanner and its isolated YAML dependency come from the trusted base commit, so changing the scanner in the same PR cannot replace the policy used to evaluate it.
+- **Workflow Security Policy Tests** installs the proposed scanner's isolated toolchain with lifecycle scripts disabled and runs its regression tests separately. This validates scanner changes without using them as the trusted policy for that PR.
+
+During the initial rollout, a base branch may not contain the scanner yet. In that case, policy enforcement uses the explicitly pinned, reviewed bootstrap commit `b26658e66fe4af6a32ac53c1c15a7986cd731e28`. It never falls back to executing the proposed scanner for the policy job. The bootstrap scanner enforces its reviewed CI-02/CI-04 behaviour; the added script and permission checks become trusted policy after the updated scanner reaches the base branch. Once the base branch contains the scanner, that base version supplies the policy.
+
+Changes to the workflow that selects the policy still need maintainer review. The `Workflow Security` check is intended to become required on `dev` after the implementation has been merged and its check has been verified; a workflow file alone does not change repository merge protections.
+
+After the workflow is available on `dev` and a pull request, including a content-only change, has produced the expected check, add a separate `dev` ruleset requiring `Workflow Security` from GitHub Actions. Retain the existing required checks. The settings payloads and rollout records are maintained outside the source repository.
+
+An administrator can create this rule under **Settings → Rules → Rulesets** in GitHub. Target the `dev` branch and select `Workflow Security` from GitHub Actions as a required status check.
+
+Keep the returned ruleset ID for subsequent configuration changes or removal. Enabling this rule before the workflow has been deployed would leave pull requests waiting for a check that cannot run. The policy/test jobs use read-only tokens, but the `pull_request` event still takes the calling workflow definition from the proposed change; enforced maintainer review of workflow-definition changes remains necessary.
+
+The scanner enforces these rules:
+
+- **CI-02:** External Actions and reusable workflows must use full 40-character commit SHAs. External Docker references in step `uses` and local Docker action `runs.image` metadata must use SHA-256 digests. Local actions and local Dockerfiles are allowed.
+- **CI-04:** `actions/checkout` in `pull_request_target`, `workflow_run`, `issue_comment`, `discussion`, or `discussion_comment` contexts must select trusted base or default branch context. The check also follows nested local reusable workflows and composite actions with the caller's event context, so an unsafe checkout cannot be hidden in a local callee. PR review events use PR merge context.
+- **Parsed workflow patterns:** Direct interpolation of untrusted event data into a step's `run` script or an `actions/github-script` script input, and blanket permission grants, fail the audit. This includes whole event objects and object filters. Expression parsing respects quoted strings and static bracket property access. The policy inspects actual YAML fields, including the scanner workflow itself.
+
+Malformed YAML, duplicate keys, local paths escaping the repository, and symlinked local targets also fail validation. Missing permission declarations or job timeouts, secret interpolation, OIDC grants, `continue-on-error`, and inherited secrets produce review warnings. Errors fail the job; warnings do not fail the job and call attention to configuration that needs review. Findings include file and line information in the logs and GitHub annotations.
+
+For local validation, install the isolated parser and run the scanner from the repository root:
+
+```bash
+npm ci --ignore-scripts --prefix .github/workflows/workflow-security
+node .github/scripts/check-workflow-security.js
+```
+
+Use environment variables with quoted shell expansion instead of inserting event data directly into script source. These are static policy checks: CI-04 inspects `actions/checkout`, not arbitrary shell `git` commands or helper programs. Static base-repository branches, tags, and commits are treated as maintainer-selected; their branch-protection rules are not verified. The scanner follows local callees but does not inspect external reusable-workflow implementations. It also does not validate job or service container images or `FROM` references inside local Dockerfiles. A full SHA makes external code immutable; maintainers still need to review what that code does.
+
+Recursive inspection applies to calls using `./...` paths in the checkout. Canonical `owner/repo/path@SHA` references retain their selected revision and are validated as external dependencies, including references to this repository. Their implementations remain a maintainer review step. The scanner emits `WF-PINNED-REFERENCE-REVIEW` for these pinned references to this repository; it does not substitute the current checkout for the selected commit.
 
 ### REUSE compliance
 

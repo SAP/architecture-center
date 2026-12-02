@@ -33,45 +33,55 @@ const PageTabs: React.FC<PageTabsProps> = ({ onAddNew }) => {
         }
     }, [activeDocumentId, documents]);
 
-    const handleActionClick = (e: React.MouseEvent | { stopPropagation: () => void }) => {
-        e.stopPropagation();
-    };
-
-    const renderDocumentTree = (doc: Document, isSharedSection: boolean = false) => {
+    const renderDocumentTree = (doc: Document) => {
         const children = documents.filter((child) => child.parentId === doc.id);
+        
         const canAddSubPage = onAddNew && !doc.isReadOnly && !doc.isArticle;
+        const documentTitle = doc.title || 'Untitled Page';
+        const isActive = doc.id === activeDocumentId;
 
         return (
             <div key={doc.id}>
                 <div
                     className={`${styles.navItem} ${!doc.parentId ? styles.rootItem : ''} ${
-                        doc.id === activeDocumentId ? styles.active : ''
+                        isActive ? styles.active : ''
                     } ${doc.isReadOnly ? styles.readOnlyItem : ''}`}
-                    onClick={() => openDocument(doc.id)}
                 >
-                    <span className={styles.itemTitle} title={doc.title || 'Untitled Page'}>
-                        {doc.title || 'Untitled Page'}
-                    </span>
+                    <button
+                        type="button"
+                        className={styles.documentButton}
+                        onClick={() => openDocument(doc.id)}
+                        aria-current={isActive ? 'page' : undefined}
+                        aria-label={`Open ${documentTitle}${doc.isReadOnly ? ' (view only)' : ''}`}
+                    >
+                        <span className={styles.itemTitle} title={documentTitle}>
+                            {documentTitle}
+                        </span>
+                        {doc.isReadOnly && !doc.parentId && (
+                            <Eye
+                                size={14}
+                                className={styles.viewOnlyIcon}
+                                aria-hidden="true"
+                                focusable="false"
+                            />
+                        )}
+                    </button>
                     {canAddSubPage && (
                         <button
+                            type="button"
                             className={styles.addSubPageButton}
-                            onClick={(e) => {
-                                handleActionClick(e);
-                                onAddNew(doc.id);
-                            }}
+                            onClick={() => onAddNew(doc.id)}
+                            aria-label={`Add sub-page to ${documentTitle}`}
                             title="Add sub-page"
                         >
-                            <Plus size={18} />
+                            <Plus size={18} aria-hidden="true" focusable="false" />
                         </button>
-                    )}
-                    {doc.isReadOnly && !doc.parentId && (
-                        <Eye size={14} className={styles.viewOnlyIcon} />
                     )}
                 </div>
                 {children.length > 0 && (
                     <ul className={styles.childrenList}>
                         {children.map((child) => (
-                            <li key={child.id}>{renderDocumentTree(child, isSharedSection)}</li>
+                            <li key={child.id}>{renderDocumentTree(child)}</li>
                         ))}
                     </ul>
                 )}
@@ -88,15 +98,18 @@ const PageTabs: React.FC<PageTabsProps> = ({ onAddNew }) => {
     const hasArticleDocs = myArticleDocs.length > 0;
 
     return (
-        <div className={styles.navContainer}>
+        <nav className={styles.navContainer} aria-label="Reference Architecture documents">
             {onAddNew && (
                 <button
+                    type="button"
                     className={styles.newRefArchButton}
                     onClick={() => onAddNew(null)}
                     title="Create new Document"
                 >
+
                     <span>New Document</span>
-                    <Plus size={18} />
+                    <Plus size={18} aria-hidden="true" focusable="false" />
+
                 </button>
             )}
             {onAddNew && (hasRaDocs || hasArticleDocs) && (
@@ -140,6 +153,7 @@ const PageTabs: React.FC<PageTabsProps> = ({ onAddNew }) => {
 
                 {hasRaDocs && hasArticleDocs && (
                     <div className={styles.sectionDivider} />
+                 
                 )}
 
                 {hasArticleDocs && (
@@ -162,7 +176,7 @@ const PageTabs: React.FC<PageTabsProps> = ({ onAddNew }) => {
                     </div>
                 )}
             </div>
-        </div>
+        </nav>
     );
 };
 

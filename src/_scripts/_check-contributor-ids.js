@@ -29,7 +29,7 @@
 const fs = require('fs');
 const path = require('path');
 const glob = require('glob');
-const matter = require('gray-matter');
+const { parseYamlFrontMatter } = require('./_yaml-frontmatter');
 
 const DOCS_GLOB = 'docs/**/*.{md,mdx}';
 const repoRoot = path.join(__dirname, '../..');
@@ -175,7 +175,7 @@ function main() {
     const raw = fs.readFileSync(abs, 'utf8');
     let data;
     try {
-      ({ data } = matter(raw));
+      ({ data } = parseYamlFrontMatter(raw));
     } catch {
       // A front-matter parse error is out of scope here; the front-matter checks report it.
       continue;
