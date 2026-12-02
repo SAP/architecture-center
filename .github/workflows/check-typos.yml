@@ -45,7 +45,7 @@ jobs:
       # Install the typos binary (pinned) so we can run it with --format brief
       # and emit named inline annotations manually (problem matchers cannot set title=).
       - name: Install typos
-        uses: taiki-e/install-action@1168f6810a3cb30a3514bf5756a3b7f0422c6df8 # v2.87.28
+        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: typos@1.50.3
 

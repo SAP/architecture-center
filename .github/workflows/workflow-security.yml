@@ -1,0 +1,92 @@
+name: Workflow Security
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+  schedule:
+    - cron: '19 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  policy:
+    name: Workflow Security
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout candidate files
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: candidate
+          persist-credentials: false
+
+      - name: Checkout trusted policy
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          path: policy
+          persist-credentials: false
+
+      - name: Bootstrap reviewed policy
+        # The initial PR adds the scanner, so the base branch does not yet
+        # contain it. Use this fixed, reviewed version until the base does.
+        # Never load the candidate scanner as the enforced policy.
+        if: hashFiles('policy/.github/scripts/check-workflow-security.js') == ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: b26658e66fe4af6a32ac53c1c15a7986cd731e28
+          path: policy
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '24'
+
+      - name: Install trusted policy toolchain
+        shell: bash
+        run: |
+          test -f policy/.github/scripts/check-workflow-security.js
+          test -f policy/.github/workflows/workflow-security/package-lock.json
+          npm ci --ignore-scripts --prefix policy/.github/workflows/workflow-security
+
+      - name: Enforce trusted workflow policy
+        shell: bash
+        env:
+          WORKFLOW_SECURITY_DISPLAY_ROOT: ${{ github.workspace }}/candidate
+        run: node policy/.github/scripts/check-workflow-security.js "${GITHUB_WORKSPACE}/candidate"
+
+  policy-tests:
+    name: Workflow Security Policy Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout proposed policy
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '24'
+
+      - name: Install proposed policy toolchain
+        shell: bash
+        run: npm ci --ignore-scripts --prefix .github/workflows/workflow-security
+
+      - name: Test proposed workflow policy
+        shell: bash
+        run: node --test .github/scripts/*.test.js
+
+      - name: Validate workflows with the proposed policy
+        shell: bash
+        run: node .github/scripts/check-workflow-security.js

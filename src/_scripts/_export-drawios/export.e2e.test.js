@@ -136,10 +136,9 @@ function makeFixture(t, documents = architectures) {
         join(sourceRoot, 'src', '_scripts', '_update-drawio-links.js'),
         join(root, 'src', '_scripts', '_update-drawio-links.js'),
     );
-    copyFileSync(
-        join(sourceRoot, 'src', '_scripts', '_drawio-asset-id.js'),
-        join(root, 'src', '_scripts', '_drawio-asset-id.js'),
-    );
+    for (const file of ['_drawio-asset-id.js', '_yaml-frontmatter.js', '_yaml-frontmatter-language.js']) {
+        copyFileSync(join(sourceRoot, 'src', '_scripts', file), join(root, 'src', '_scripts', file));
+    }
     copyFileSync(
         join(sourceRoot, 'src', '_scripts', '_generate-ref-arch-updates.js'),
         join(root, 'src', '_scripts', '_generate-ref-arch-updates.js'),
