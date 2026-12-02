@@ -142,7 +142,7 @@ const PageTabs: React.FC<PageTabsProps> = ({ onAddNew }) => {
                                             <span>Shared with Me</span>
                                         </div>
                                         <div className={styles.sharedSection}>
-                                            {sharedRaDocs.map((doc) => renderDocumentTree(doc, true))}
+                                            {sharedRaDocs.map((doc) => renderDocumentTree(doc))}
                                         </div>
                                     </>
                                 )}
