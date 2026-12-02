@@ -26,8 +26,11 @@ function sanitizeId(id) {
 // numeric-looking IDs keep their leading zeroes. Do not parse other metadata,
 // YAML tags, aliases, or block scalars as filename identities.
 function parseDocumentId(content) {
-    const lines = content.replace(/^\uFEFF/, '').split(/\r?\n/);
-    if (!/^---[ \t]*$/.test(lines[0])) return null;
+    // Use the same language gate as the metadata parser. Otherwise valid
+    // ---yaml/---yml documents lose lexical IDs through numeric conversion.
+    const raw = assertYamlFrontMatterLanguage(content);
+    const lines = raw.split(/\r?\n/);
+    if (!lines[0].startsWith('---') || lines[0][3] === '-') return null;
     const end = lines.findIndex((line, index) => index > 0 && /^---[ \t]*$/.test(line));
     if (end === -1) throw new Error('Draw.io document readme has unterminated front matter.');
     const frontMatterLines = lines.slice(1, end);
