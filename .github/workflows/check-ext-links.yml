@@ -130,9 +130,11 @@ jobs:
           # suppress it. --root-dir gives those links an absolute base so they
           # resolve to file:// URIs instead of erroring; --exclude ^file: then
           # drops every local (file://) link — both root-relative and
-          # directory-relative — leaving only outbound web URLs. Internal-link
-          # validity is enforced separately by the Docusaurus build
-          # (onBrokenMarkdownLinks: 'throw'), not here.
+          # directory-relative — leaving only outbound web URLs. Internal links
+          # are NOT validated here: relative Markdown file links are enforced by
+          # the Docusaurus build (onBrokenMarkdownLinks: 'throw'), but broken
+          # root-relative site routes only produce build warnings
+          # (onBrokenLinks: 'warn'), so a mistyped route is not caught anywhere.
           args: "--max-concurrency 4 --accept 100..=403,405..=409,411..=999 --verbose --no-progress --root-dir ${{ github.workspace }} --exclude ^file: -- ${{ steps.scope.outputs.files }}"
           output: ./lychee/out.md
           jobSummary: false # we append the report ourselves (below) under a consistent heading

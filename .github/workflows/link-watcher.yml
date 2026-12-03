@@ -121,8 +121,10 @@ jobs:
           # they resolve to file:// URIs instead of erroring; --exclude ^file:
           # then drops every local (file://) link — both root-relative and
           # directory-relative — leaving only outbound web URLs to check.
-          # Internal-link validity is enforced separately by the Docusaurus build
-          # (onBrokenMarkdownLinks: 'throw'), not here.
+          # Internal links are NOT validated here: relative Markdown file links
+          # are enforced by the Docusaurus build (onBrokenMarkdownLinks: 'throw'),
+          # but broken root-relative site routes only produce build warnings
+          # (onBrokenLinks: 'warn'), so a mistyped route is not caught by any check.
           args: "--max-concurrency 2 --accept 100..=403,405..=409,411..=999 --verbose --no-progress --exclude-loopback --root-dir ${{ github.workspace }} --exclude ^file: ${{ steps.select.outputs.inputs }}"
         env:
           GITHUB_TOKEN: ${{secrets.GITHUB_TOKEN}}
@@ -139,8 +141,10 @@ jobs:
 # /docs/ref-arch/<id>) resolve through Docusaurus routing via each page's
 # front-matter `slug`, not through a file on disk, so lychee cannot resolve
 # them; they are excluded (see --root-dir + --exclude ^file: on the lychee
-# step) and their validity is enforced by the Docusaurus build instead
-# (onBrokenMarkdownLinks: 'throw').
+# step). Relative Markdown file links are still enforced by the Docusaurus
+# build (onBrokenMarkdownLinks: 'throw'), but broken root-relative site routes
+# only produce build warnings (onBrokenLinks: 'warn'), so a mistyped route is
+# not caught by any check.
 #
 # Archived pages are excluded: any docs/ page whose frontmatter `tags:` block
 # contains `- archive` is skipped, because archived reference architectures are
