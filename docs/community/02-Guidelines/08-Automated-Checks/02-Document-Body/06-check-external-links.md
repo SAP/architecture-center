@@ -34,6 +34,10 @@ Whenever you open or update a pull request that touches Markdown (`.md` or `.mdx
 
 The check only looks at the files in your diff, not the whole site. That keeps it fast and keeps the feedback focused on what you actually changed.
 
+:::note Only external links are checked here
+This check looks exclusively at **outbound `http`/`https` links**. Links that stay within the site, both directory-relative links (such as `../RA0029/readme.md`) and root-relative links (such as `/docs/ref-arch/9a1b2c`), are deliberately skipped: root-relative links resolve through Docusaurus routing via each page's `slug`, not through a file on disk, so the link checker cannot resolve them. Internal links are validated by the site build and the [Internal Links](05-check-internal-links.md) check instead, so you will never see a root-relative link reported here as broken.
+:::
+
 :::info
 It also triggers when the workflow file itself (`.github/workflows/check-ext-links.yml`) changes, so maintainers can validate adjustments to the check safely.
 :::
