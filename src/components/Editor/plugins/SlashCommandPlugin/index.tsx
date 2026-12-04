@@ -154,7 +154,7 @@ function CommandMenu({
 
 export default function SlashCommandPlugin() {
   const editor = useEditor();
-  const { token } = useAuth();
+  const { token, sapAuthToken } = useAuth();
   const { getActiveDocument } = usePageDataStore();
   const { siteConfig } = useDocusaurusContext();
   const backendUrl = siteConfig.customFields?.expressBackendUrl as string | undefined;
@@ -243,7 +243,7 @@ export default function SlashCommandPlugin() {
           if (backendUrl && token && activeDocument?.id) {
             try {
               const api = getApiService(backendUrl);
-              const asset = await api.uploadAsset(token, activeDocument.id, file);
+              const asset = await api.uploadAsset(token, activeDocument.id, file, activeDocument.isArticle, sapAuthToken);
               assetId = asset.ID;
             } catch (uploadError) {
               console.warn('Asset upload failed, using inline data URL:', uploadError);
@@ -277,7 +277,7 @@ export default function SlashCommandPlugin() {
           if (backendUrl && token && activeDocument?.id) {
             try {
               const api = getApiService(backendUrl);
-              const asset = await api.uploadAsset(token, activeDocument.id, file);
+              const asset = await api.uploadAsset(token, activeDocument.id, file, activeDocument.isArticle, sapAuthToken);
               assetId = asset.ID;
             } catch (uploadError) {
               console.warn('Asset upload failed, using inline XML:', uploadError);
@@ -555,15 +555,17 @@ export default function SlashCommandPlugin() {
   );
 
   const filteredOptions = useMemo(() => {
-    if (!queryString) return allCommands;
+    const isArticle = getActiveDocument()?.isArticle ?? false;
+    const available = isArticle ? allCommands.filter((c) => c.id !== 'drawio') : allCommands;
+    if (!queryString) return available;
     const query = queryString.toLowerCase();
-    return allCommands.filter(
+    return available.filter(
       (option) =>
         option.name.toLowerCase().includes(query) ||
         option.keywords.some((keyword) => keyword.includes(query)) ||
         option.description?.toLowerCase().includes(query)
     );
-  }, [allCommands, queryString]);
+  }, [allCommands, queryString, getActiveDocument]);
 
   const closeMenu = useCallback(() => {
     setIsOpen(false);
