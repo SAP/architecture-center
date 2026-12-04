@@ -157,7 +157,7 @@ jobs:
               echo ""
               cat ./lychee/out.md
               echo ""
-              echo "> ℹ️ Among HTTP responses, only a \`404 Not Found\` or a \`410 Gone\` is reported. A link that cannot be reached at all (a refused connection, an unresolved DNS name, a TLS error, a timeout, a malformed URL, or too many redirects) also fails, because \`--accept\` only governs HTTP status codes. Every other HTTP response, including \`403\`, \`429\`, and \`5xx\`, is treated as reachable and is **not** flagged, so transient or ambiguous results do not block the PR."
+              echo "> ℹ️ Among HTTP responses, only a \`404 Not Found\` or a \`410 Gone\` is reported. A link that cannot be reached at all (a refused connection, an unresolved DNS name, a TLS error, a timeout, a malformed URL, or too many redirects) also fails, because \`--accept\` only governs HTTP status codes. Every other HTTP response, including \`403\`, \`429\`, and \`5xx\`, is treated as reachable and is **not** flagged, so transient or ambiguous results do not block the PR. Redirects (e.g. \`301\`/\`308\`) are followed, counted as reachable, and listed above under *Redirects per input* for information only — they never block the PR."
             } >> "$GITHUB_STEP_SUMMARY"
           fi
           if [ "${{ steps.lychee.outcome }}" = "failure" ]; then
