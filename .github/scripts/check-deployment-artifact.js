@@ -72,8 +72,26 @@ function inspectSite(siteDirectory) {
     return { files: files.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0), directories };
 }
 
+// Directories justified by at least one file. Creation and verification both
+// derive expected directories from the file list through this single helper, so
+// a manifest that was accepted at creation can never be rejected at verification
+// (or the reverse) over an empty, file-less directory.
+function coveredDirectories(files) {
+    const covered = new Set();
+    for (const file of files) {
+        const components = file.path.split('/');
+        for (let index = 1; index < components.length; index++) covered.add(components.slice(0, index).join('/'));
+    }
+    return covered;
+}
+
 function createManifest(siteDirectory, manifestPath) {
-    const { files } = inspectSite(siteDirectory);
+    const { files, directories } = inspectSite(siteDirectory);
+    // Reject empty directories at creation so the build fails fast and locally
+    // instead of passing creation and then failing verification after upload.
+    const covered = coveredDirectories(files);
+    const empty = [...directories].filter((directory) => !covered.has(directory)).sort();
+    if (empty.length) throw new Error('Static site build must not contain empty directories: ' + empty.join(', '));
     const canonicalManifest = join(realpathSync(dirname(resolve(manifestPath))), basename(manifestPath));
     const manifestRelative = relative(realpathSync(siteDirectory), canonicalManifest);
     if (!manifestRelative || (manifestRelative !== '..' && !manifestRelative.startsWith('..' + sep) && !isAbsolute(manifestRelative))) {
@@ -111,7 +129,6 @@ function verifyArtifact(artifactDirectory, expectedManifestDigest) {
         manifest.files.length > LIMITS.maxFiles || Object.keys(manifest).sort().join(',') !== 'files,version') {
         throw new Error('Invalid deployment manifest schema.');
     }
-    const expectedDirectories = new Set();
     let previousPath = '';
     let totalBytes = 0;
     for (const file of manifest.files) {
@@ -122,9 +139,8 @@ function verifyArtifact(artifactDirectory, expectedManifestDigest) {
         previousPath = file.path;
         totalBytes += file.size;
         if (totalBytes > LIMITS.maxTotalBytes) throw new Error('Deployment manifest exceeds the total size limit.');
-        const components = file.path.split('/');
-        for (let index = 1; index < components.length; index++) expectedDirectories.add(components.slice(0, index).join('/'));
     }
+    const expectedDirectories = coveredDirectories(manifest.files);
     const actual = inspectSite(join(root, 'build'));
     if (actual.files.length !== manifest.files.length || actual.files.some((file, index) => {
         const expected = manifest.files[index];
