@@ -2,6 +2,8 @@
 
 ## 2026-12-07
 
+Added an A2A mediation layer to RA0041 (Enterprise Voice Agents on SAP AI Core): positioned SAP Integration Suite in front of the SAP Agent Gateway for cross-boundary agent-to-agent interactions, generalized the former Joule integration to broader SAP Agent Delegation (Joule and Autonomous Suite), and added an A2A connectivity and mediation section covering security, delivery semantics and observability. Replaced the source diagram demo.drawio with cascading-voice-pipeline.drawio.
+
 Applied a voice review pass to RA0041 (Enterprise Voice Agents on SAP AI Core): aligned terminology on "voice agent runtime", fixed the orchestration bullet and split a long clause in the cascade discussion, and generalized the speech-model disclaimer to concept-first phrasing rather than naming a specific vendor model.
 
 Tightened the Performance and latency section of RA0041 (Enterprise Voice Agents on SAP AI Core): consolidated regional co-location guidance to cover the inference, service and data layers in a single statement, and removed the internal measurement-scope disclaimer and the long-running operations paragraph.
