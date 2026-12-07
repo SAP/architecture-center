@@ -18,7 +18,7 @@ module.exports = [
     },
     {
         files: ['**/*.{js,jsx,ts,tsx}'],
-        ignores: ['src/_scripts/**/*.js', 'src/plugins/**/*.js'],
+        ignores: ['src/_scripts/**/*.js', 'src/plugins/**/*.js', '.github/scripts/**/*.js'],
         languageOptions: {
             ecmaVersion: 2020,
             sourceType: 'module',
@@ -93,9 +93,9 @@ module.exports = [
             },
         },
     },
-    // Build scripts and plugins - allow console.log (CLI output is expected)
+    // Build scripts, plugins, and CI helper scripts - allow console.log (CLI output is expected)
     {
-        files: ['src/_scripts/**/*.js', 'src/plugins/**/*.js'],
+        files: ['src/_scripts/**/*.js', 'src/plugins/**/*.js', '.github/scripts/**/*.js'],
         languageOptions: {
             ecmaVersion: 2020,
             sourceType: 'module',

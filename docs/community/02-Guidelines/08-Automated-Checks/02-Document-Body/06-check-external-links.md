@@ -34,6 +34,10 @@ Whenever you open or update a pull request that touches Markdown (`.md` or `.mdx
 
 The check only looks at the files in your diff, not the whole site. That keeps it fast and keeps the feedback focused on what you actually changed.
 
+:::note Only external links are checked here
+This check looks exclusively at **outbound `http`/`https` links**. Directory-relative links (such as `../RA0029/readme.md`) and root-relative links (such as `/docs/ref-arch/9a1b2c`) are deliberately skipped, because root-relative links resolve through Docusaurus routing via each page's `slug` rather than a file on disk, so the link checker cannot follow them. Their validity is covered elsewhere, with one gap worth knowing: the site build fails on broken Markdown file references (`onBrokenMarkdownLinks: 'throw'`), but broken site *routes* only produce build warnings (`onBrokenLinks: 'warn'`). The separate [Internal Links](05-check-internal-links.md) check looks for SAP-internal-only hosts; it does not validate site routes. In practice that means a mistyped `/docs/...` route is not failed by any check, only flagged as a build warning.
+:::
+
 :::info
 It also triggers when the workflow file itself (`.github/workflows/check-ext-links.yml`) changes, so maintainers can validate adjustments to the check safely.
 :::
@@ -66,6 +70,7 @@ A few details worth knowing:
 - **Among HTTP responses, only `404` and `410` block the PR.** A `404 Not Found` or a `410 Gone` means the page is genuinely gone, so the check fails on those. Every other HTTP status is treated as reachable (see the next point).
 - **A link that cannot be reached at all still fails.** `--accept` only governs HTTP status codes, so a failure that happens before a usable HTTP response, a refused connection, a DNS name that does not resolve, a TLS or certificate error, a timeout, a malformed URL, or too many redirects, also fails the check. An unreachable link is a real problem.
 - **Ambiguous HTTP responses are treated as reachable.** A `403 Forbidden` (usually an authentication or login wall), a `429 Too Many Requests`, a `5xx` server error, or any other unrecognised status code is **not** flagged. These almost never mean your link is broken, so they no longer fail the check.
+- **Redirects are reported for information, never failed.** When a link resolves through a redirect (for example `301` or `308`), it counts as reachable and the check stays green. lychee still lists it in the report under *Redirects per input* as `old URL --[301]--> new URL`, so you can update the link to its new home if you like, but a redirect on its own never blocks the PR.
 - **Transient blips clear on a re-run.** `lychee` retries a failing link before giving up, so a brief network blip usually clears on its own. If a host was only momentarily unreachable, re-running the check (see below) normally turns it green. A link that is genuinely broken stays failed until you fix it.
 - **It fails closed on odd filenames.** As a safety measure, if a changed file path contains anything outside letters, digits, and the characters `. _ / -`, the check refuses to run and reports that instead. This is a security guard against unusual characters in paths from fork pull requests. In practice your file names will never trip this, so just name files normally.
 
