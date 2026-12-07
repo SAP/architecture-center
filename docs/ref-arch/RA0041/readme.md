@@ -59,9 +59,9 @@ flowchart LR
 
     subgraph AGENT["Voice Agent Runtime"]
         direction TB
-        VAD["Voice Activity Detection"]
-        TURN["Semantic Turn Detection"]
-        ORCH["Agent Orchestration<br/>context, LLM, tool calls"]
+        VAD["Voice Activity and<br/>Turn Detection"]
+        ORCH["Agent Orchestration<br/>context, LLM calls, tools"]
+        PLAY["Streaming and<br/>Playback Control"]
     end
 
     subgraph AICORE["SAP AI Core<br/>Target inference boundary"]
@@ -71,28 +71,30 @@ flowchart LR
         TTS["Text-to-Speech"]
     end
 
-    JOULE["Joule Integration<br/>Proposed delegation boundary"]
-    ES["Enterprise Systems<br/>Authorized tools and APIs"]
+    JOULE["Joule Integration<br/>Proposed delegation<br/>via SAP Agent Gateway"]
+    ES["Enterprise Access<br/>Authorized tools and APIs"]
+
+    EDGE ~~~ AGENT ~~~ AICORE
 
     CL -- "audio in" --> MEDIA
     MEDIA -- "audio stream" --> VAD
     VAD -- "speech audio" --> STT
-    STT -- "transcript" --> TURN
-    TURN -- "completed turn" --> ORCH
-    ORCH -- "prompt" --> LLM
-    LLM -- "response tokens" --> ORCH
+    STT -- "transcript" --> ORCH
+    ORCH -- "prompt and tools" --> LLM
+    LLM -- "response or tool call" --> ORCH
     ORCH -- "response text" --> TTS
-    TTS -- "audio out" --> MEDIA
-    MEDIA -- "playback" --> CL
+    TTS -- "synthesized audio" --> PLAY
+    PLAY -- "playback" --> MEDIA
+    MEDIA -- "audio out" --> CL
+    ORCH -- "authorized tool calls and results" --> ES
     ORCH -. "delegated request and result" .-> JOULE
     JOULE -. "business capability access" .-> ES
-    ORCH -- "authorized tool calls and results" --> ES
 
-    classDef sap fill:#EBF8FF,stroke:#0070F2,stroke-width:1px,color:#1D2D3E,font-size:13px
-    classDef edge fill:#F5F6F7,stroke:#475E75,stroke-width:1px,color:#1D2D3E,font-size:13px
-    classDef data fill:#66B2FF,stroke:#006EAF,stroke-width:1px,color:#FFFFFF,font-size:13px
+    classDef sap fill:#EBF8FF,stroke:#0070F2,stroke-width:1px,color:#000,font-size:13px,font-family:72
+    classDef edge fill:#F5F6F7,stroke:#475E75,stroke-width:1px,color:#000,font-size:13px,font-family:72
+    classDef data fill:#66B2FF,stroke:#006EAF,stroke-width:1px,color:#000,font-size:13px,font-family:72
     class CL,MEDIA edge
-    class VAD,TURN,ORCH,STT,LLM,TTS,JOULE sap
+    class VAD,ORCH,PLAY,STT,LLM,TTS,JOULE sap
     class ES data
 ```
 
@@ -113,19 +115,15 @@ The runtime owns the conversation session and coordinates the cascading pipeline
 
 SAP AI Core forms the target inference boundary, with language model access through SAP Generative AI Hub and planned speech-to-text and text-to-speech model support. Conversation state, turn-taking and business orchestration remain in the voice agent runtime. Model-specific adapters isolate inference interfaces from conversation logic.
 
-- **Speech-to-Text:** Speech recognition converts incoming speech into transcripts for turn detection and reasoning. The adapter exposes partial and final transcripts where the selected endpoint supports streaming recognition. NVIDIA Nemotron ASR provides the speech-to-text implementation example, with NVIDIA NIM as the serving layer. The selected model and endpoint define the available recognition capabilities.
+- **Speech-to-Text:** Speech recognition converts incoming speech into transcripts for turn detection and reasoning. The adapter exposes partial and final transcripts where the selected endpoint supports streaming recognition. NVIDIA Nemotron ASR provides the speech-to-text implementation example.
 - **Language Model Inference:** SAP Generative AI Hub provides the target reasoning path for request interpretation, tool selection and response generation. The inference interface accepts the runtime's conversation context and tool schemas and returns generated text or tool-call requests.
 - **Inference Orchestration:** Where the use case requires chaining multiple model calls, this reference architecture recommends SAP Generative AI Hub orchestration. The orchestration layer composes prompt instructions, user input and grounding context into each model request and applies centralized templating, grounding, data masking and I/O filtering as governance at the inference boundary.
-- **Text-to-Speech:** Speech synthesis converts response text into audio for playback. The adapter submits incremental text or sentence-sized segments and returns audio as the selected endpoint makes it available. NVIDIA Magpie TTS Multilingual provides the text-to-speech implementation example, served through NVIDIA NIM. Voice selection, pronunciation controls and audio-streaming behavior depend on the chosen model and endpoint.
+- **Text-to-Speech:** Speech synthesis converts response text into audio for playback. The adapter submits incremental text or sentence-sized segments and returns audio as the selected endpoint makes it available. NVIDIA Magpie TTS Multilingual provides the text-to-speech implementation example.
 
 ### Business integration and execution
 
 - **Joule Integration:** Optional delegation through SAP Agent Gateway reuses available SAP Joule agents with predefined business logic and SAP system integrations. The proposed delegation boundary defines identity propagation, relevant context, request routing and result handling. The delegated agent handles its business capability and returns the result to the voice runtime.
 - **Enterprise Access:** Authorized tools and APIs expose business capabilities with explicit input schemas, argument validation and execution-time access checks. Direct execution and delegated execution have one owner per request, with confirmation policies for consequential actions. The execution layer records business results and operation status for subsequent turns and recovery.
-
-:::info Disclaimer
-As of December 2026, this reference architecture describes planned speech-to-text and text-to-speech support on SAP AI Core and a proposed Joule delegation boundary. Speech-model availability, endpoint capabilities and the delegation contract require confirmation for the intended deployment. Joule Work and mobile integration remain proposed entry points. Refer to SAP Road Map Explorer and the relevant service documentation for current availability.
-:::
 
 ## Flow
 
@@ -151,7 +149,7 @@ A shared inference layer centralizes vocabulary configurations, pronunciation di
 
 ### Cascade and speech-to-speech
 
-The cascade provides separate intervention points for recognition, reasoning and synthesis, supporting stage-level evaluation and terminology controls. An integrated speech-to-speech model shortens the processing path while reducing stage-level control. Selection also depends on whether the model's context window accommodates long conversations and verbose tool results from procurement or ERP systems.
+The cascade provides separate intervention points for recognition, reasoning and synthesis, supporting stage-level evaluation and terminology controls. An integrated speech-to-speech model combines audio understanding and response generation, shortening the processing path while reducing stage-level control. Selection depends on tool integration, interruption behavior, terminology control and the evidence available for evaluating business outcomes, and on whether the model's context window accommodates long conversations and verbose tool results from procurement or ERP systems.
 
 Custom vocabulary addresses transaction codes, abbreviations and industry terminology. Domain-specific test sets include SAP terms such as SE38, ATC and BAPI, which general-purpose models often transcribe incorrectly. Recognition errors affect downstream reasoning, while pronunciation errors affect spoken comprehension.
 
@@ -191,11 +189,10 @@ Provider timeouts, bounded retries and fallback policies constrain dependency fa
 
 Business operations use idempotency or reconciliation where supported. Reconnection restores session context and checks action status before repeating a request. Channel rollout validates microphone permissions, audio routing, interrupted sessions and a text alternative.
 
-## Reasonable Alternatives
+:::info Disclaimer
+Dedicated speech-to-text and text-to-speech models are planned for SAP AI Core. Speech-to-speech models such as GPT-voice are currently supported. Refer to SAP Road Map Explorer and the relevant service documentation for current availability.
+:::
 
-- **Other Connectivity Paths:** WebSocket-based audio transport or telephony integration addresses different client and network constraints. The comparison includes media handling, connection recovery, deployment complexity and channel requirements.
-- **Real-Time Speech-to-Speech:** An integrated model combines audio understanding and response generation. Selection depends on tool integration, interruption behavior, terminology control and the evidence available for evaluating business outcomes.
-- **External Speech Inference:** An external inference service introduces a separate dependency and data-processing boundary. Residency, customization, latency and fallback requirements determine suitability for each deployment.
 
 ## Services and Components
 
@@ -212,8 +209,7 @@ Business operations use idempotency or reconciliation where supported. Reconnect
 - [SAP Generative AI Hub documentation](https://help.sap.com/docs/ai-launchpad/sap-ai-launchpad/generative-ai-hub)
 - [SAP Agent Gateway documentation](https://help.sap.com/docs/CROSS_DOMAIN_AGENTS/4d8be6737cf24797bf753cbcc6e2288f/c8fd0360422243ea91d017f880aca851.html)
 - [SAP Road Map Explorer](https://roadmaps.sap.com/)
-- [Set Up SAP AI Core Generative AI Hub](https://discovery-center.cloud.sap/missiondetail/4403/)
-- [LiveKit documentation](https://docs.livekit.io/)
+- [LiveKit](https://docs.livekit.io/)
 - [NVIDIA NIM](https://www.nvidia.com/en-us/ai/)
 
 ## Related Missions
