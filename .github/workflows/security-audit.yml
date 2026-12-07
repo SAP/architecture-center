@@ -76,7 +76,7 @@ jobs:
               SCRIPT_VALUE=$(jq -r --arg h "$hook" '.scripts[$h]' package.json)
               echo "⚠️  ALERT: Found lifecycle script '$hook': $SCRIPT_VALUE"
 
-              if echo "$SCRIPT_VALUE" | grep -qE '(curl|wget|bash|\bsh\b|\bnc\b|/dev/tcp|eval|base64)'; then
+              if grep -qE '(curl|wget|bash|\bsh\b|\bnc\b|/dev/tcp|eval|base64)' <<< "$SCRIPT_VALUE"; then
                 echo "🚨 CRITICAL: Script '$hook' contains potentially dangerous commands!"
                 FOUND_ISSUES=1
               fi
@@ -84,7 +84,7 @@ jobs:
           done
 
           # Check for scripts that reference external shell files
-          if jq -r '.scripts | to_entries[] | .value' package.json | grep -qE '\.(sh|bash|ps1)'; then
+          if grep -qE '\.(sh|bash|ps1)' <<< "$(jq -r '.scripts | to_entries[] | .value' package.json)"; then
             echo "⚠️  WARNING: Some scripts reference shell script files. Please review them manually."
           fi
 
