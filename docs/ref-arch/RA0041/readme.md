@@ -101,14 +101,14 @@ flowchart LR
 ### Voice client and real-time media
 
 - **Voice Client:** The client captures microphone input, publishes an audio stream and plays the returned speech as audio becomes available. Transcript display, visual confirmation and a text alternative support verification of consequential actions and continuity when speech is unsuitable.
-- **Real-Time Media Layer:** WebRTC carries bidirectional audio between the client and voice agent server, with media handling for jitter and packet loss. The implementation example uses LiveKit for this transport layer. Media-session handling remains separate from conversation state and business execution.
+- **Real-Time Media Layer:** WebRTC carries bidirectional audio between the client and voice agent runtime, with media handling for jitter and packet loss. The implementation example uses LiveKit for this transport layer. Media-session handling remains separate from conversation state and business execution.
 
 ### Voice agent runtime
 
 The runtime owns the conversation session and coordinates the cascading pipeline: speech-to-text, large language model reasoning with tool calls and text-to-speech. LiveKit Agents provides the implementation example for the runtime framework, with plugins connecting the pipeline to model services. A custom speech-inference plugin provides the integration point for the target SAP AI Core endpoints. The runtime selects language settings, applies supported enterprise-vocabulary controls and adapts streaming behavior to the selected model and endpoint.
 
 - **Voice Activity and Turn Detection:** Acoustic voice activity detection identifies speech and silence; semantic turn detection assesses whether the spoken thought is complete. Silero VAD and LiveKit turn detection provide implementation examples. These signals govern response timing and interruption handling, with separate controls for ending a user turn and yielding during playback.
-- **Conversation and Agent Orchestration:** The orchestration layer maintains conversation history, supplies instructions and tool definitions to the language model and incorporates returned business results into subsequent reasoning. Business logic executes can be encapsulated within the runtime or tool calls and agent delegation cross explicit authorization boundaries.
+- **Conversation and Agent Orchestration:** The orchestration layer maintains conversation history, supplies instructions and tool definitions to the language model and incorporates returned business results into subsequent reasoning. Business logic is encapsulated within the runtime, while tool calls and agent delegation cross explicit authorization boundaries.
 - **Streaming and Playback Control:** Model adapters exchange audio, transcripts, response text and synthesized audio with the corresponding pipeline stages. The runtime schedules playback and handles interruptions, keeping conversation history aligned with the response actually delivered. Cancellation of generation or playback remains separate from cancellation of a business operation.
 
 ### Inference on SAP AI Core
@@ -149,7 +149,7 @@ A shared inference layer centralizes vocabulary configurations, pronunciation di
 
 ### Cascade and speech-to-speech
 
-The cascade provides separate intervention points for recognition, reasoning and synthesis, supporting stage-level evaluation and terminology controls. An integrated speech-to-speech model combines audio understanding and response generation, shortening the processing path while reducing stage-level control. Selection depends on tool integration, interruption behavior, terminology control and the evidence available for evaluating business outcomes, and on whether the model's context window accommodates long conversations and verbose tool results from procurement or ERP systems.
+The cascade provides separate intervention points for recognition, reasoning and synthesis, supporting stage-level evaluation and terminology controls. An integrated speech-to-speech model combines audio understanding and response generation, shortening the processing path while reducing stage-level control. Selection depends on tool integration, interruption behavior, terminology control and the evidence available for evaluating business outcomes. Selection also depends on whether the model's context window accommodates long conversations and verbose tool results from procurement or ERP systems.
 
 Custom vocabulary addresses transaction codes, abbreviations and industry terminology. Domain-specific test sets include SAP terms such as SE38, ATC and BAPI, which general-purpose models often transcribe incorrectly. Recognition errors affect downstream reasoning, while pronunciation errors affect spoken comprehension.
 
@@ -184,9 +184,8 @@ Provider timeouts, bounded retries and fallback policies constrain dependency fa
 Business operations use idempotency or reconciliation where supported. Reconnection restores session context and checks action status before repeating a request. Channel rollout validates microphone permissions, audio routing, interrupted sessions and a text alternative.
 
 :::info Disclaimer
-Dedicated speech-to-text and text-to-speech models are planned for SAP AI Core. Speech-to-speech models such as GPT-voice are currently supported. Refer to SAP Road Map Explorer and the relevant service documentation for current availability.
+Dedicated speech-to-text and text-to-speech models are planned for SAP AI Core. Speech-capable models that accept and produce audio directly are currently supported. Refer to SAP Road Map Explorer and the relevant service documentation for current availability.
 :::
-
 
 ## Services and Components
 
