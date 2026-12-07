@@ -159,15 +159,9 @@ Vocabulary boosting and pronunciation dictionaries apply at the speech-to-text a
 
 Time to First Audio measures the interval from the end of a user turn to the first audible response. The budget combines speech-to-text final-transcript latency, language model time to first token, text-to-speech time to first byte and endpointing with orchestration overhead.
 
-:::info Measurement Scope
-A limited internal baseline recorded approximately two seconds to first audio without a tool call and three seconds or more with a tool call. These observations are early signals; they do not establish production benchmarks across models, languages or network conditions.
-:::
-
 Stage-level timing identifies the largest contributors to response latency. In the internal baseline, speech-to-text compute took approximately 300 milliseconds, while language model first-token latency ranged from 0.9 to 1.7 seconds. Tool-call duration and model routing therefore provide priority areas for optimization in that measured configuration.
 
-Streaming text into speech synthesis and starting playback before generation completes reduce the delay to the first audible response. Regional co-location reduces network transit time between the runtime and inference services. Warm model serving limits cold-start delays on the first turn.
-
-Long-running operations provide intermediate updates grounded in backend state to maintain conversational continuity. Latency objectives distinguish acknowledgement from the first substantive answer and report typical and tail behavior under representative network conditions.
+Streaming text into speech synthesis and starting playback before generation completes reduce the delay to the first audible response. Inference services, enterprise services and databases may be distributed across zones and regions. Co-locating the voice agent runtime in the same region as the inference, service and data layers it depends on reduces network transit time on both model requests and business operations.
 
 ### Security and safety
 
