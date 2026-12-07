@@ -80,4 +80,18 @@ describe('HistoryManager', () => {
         expect(undo()).toBe('a');
         expect(undo()).toBe('');
     });
+
+    it('starts a new step for a change made right after a redo', () => {
+        type('a', 1000);
+        type('bc', 50);
+        expect(undo()).toBe('a');
+        expect(redo()).toBe('abc');
+
+        now += 20;
+        type('x', 20);
+
+        expect(textOf(current)).toBe('abcx');
+        expect(undo()).toBe('abc');
+        expect(undo()).toBe('a');
+    });
 });

@@ -91,6 +91,9 @@ export class HistoryManager {
       selection: currentSelection,
     });
 
+    // The next change starts a new entry, even right after a redo
+    this.lastPushTime = 0;
+
     // Pop and return next state
     const entry = this.redoStack.pop()!;
     return {
