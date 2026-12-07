@@ -71,7 +71,8 @@ flowchart LR
         TTS["Text-to-Speech"]
     end
 
-    JOULE["Joule Integration<br/>Proposed delegation<br/>via SAP Agent Gateway"]
+    ISUITE["SAP Integration Suite<br/>A2A mediation<br/>security, traffic, QoS"]
+    JOULE["SAP Agent Delegation<br/>Joule and Autonomous Suite<br/>via SAP Agent Gateway"]
     ES["Enterprise Access<br/>Authorized tools and APIs"]
 
     EDGE ~~~ AGENT ~~~ AICORE
@@ -87,14 +88,15 @@ flowchart LR
     PLAY -- "playback" --> MEDIA
     MEDIA -- "audio out" --> CL
     ORCH -- "authorized tool calls and results" --> ES
-    ORCH -. "delegated request and result" .-> JOULE
+    ORCH -. "A2A request and result" .-> ISUITE
+    ISUITE -. "mediated A2A" .-> JOULE
     JOULE -. "business capability access" .-> ES
 
     classDef sap fill:#EBF8FF,stroke:#0070F2,stroke-width:1px,color:#000,font-size:13px,font-family:72
     classDef edge fill:#F5F6F7,stroke:#475E75,stroke-width:1px,color:#000,font-size:13px,font-family:72
     classDef data fill:#66B2FF,stroke:#006EAF,stroke-width:1px,color:#000,font-size:13px,font-family:72
     class CL,MEDIA edge
-    class VAD,ORCH,PLAY,STT,LLM,TTS,JOULE sap
+    class VAD,ORCH,PLAY,STT,LLM,TTS,ISUITE,JOULE sap
     class ES data
 ```
 
@@ -122,7 +124,8 @@ SAP AI Core forms the target inference boundary, with language model access thro
 
 ### Business integration and execution
 
-- **Joule Integration:** Optional delegation through SAP Agent Gateway reuses available SAP Joule agents with predefined business logic and SAP system integrations. The proposed delegation boundary defines identity propagation, relevant context, request routing and result handling. The delegated agent handles its business capability and returns the result to the voice runtime.
+- **A2A Mediation:** SAP Integration Suite positions in front of the SAP Agent Gateway to mediate agent-to-agent interactions across organizational and platform boundaries. It applies centralized security policy, traffic management, protocol and payload mediation, and observability on the A2A path. Delivery and recovery guarantees depend on the adapters and protocols in use rather than the A2A protocol alone.
+- **SAP Agent Delegation:** Optional delegation through SAP Agent Gateway reuses available SAP agents in Joule and the Autonomous Suite with predefined business logic and SAP system integrations. The delegation boundary defines identity propagation, relevant context, request routing and result handling. The delegated agent handles its business capability and returns the result to the voice runtime.
 - **Enterprise Access:** Authorized tools and APIs expose business capabilities with explicit input schemas, argument validation and execution-time access checks. Direct execution and delegated execution have one owner per request, with confirmation policies for consequential actions. The execution layer records business results and operation status for subsequent turns and recovery.
 
 ## Flow
@@ -131,7 +134,7 @@ SAP AI Core forms the target inference boundary, with language model access thro
 2. **Speech Recognition:** The speech-to-text adapter forwards incoming audio to the recognition endpoint. Partial and final transcripts feed conversation processing where supported by the endpoint.
 3. **Turn Completion:** Acoustic speech and silence signals combine with semantic turn detection to determine when the runtime starts responding.
 4. **Request Interpretation:** The orchestration layer sends the transcript, relevant conversation history and tool definitions to language model inference. The model returns a clarification, response text or a tool-call request.
-5. **Business Execution:** The runtime executes local business logic, invokes an authorized tool or delegates through the proposed Joule integration boundary. Business results return to the orchestration layer for further reasoning.
+5. **Business Execution:** The runtime executes local business logic, invokes an authorized tool or delegates to an SAP agent through SAP Integration Suite and the SAP Agent Gateway. Business results return to the orchestration layer for further reasoning.
 6. **Speech Synthesis and Playback:** Response text grounded in the business result passes to the text-to-speech adapter incrementally or in sentence-sized segments. Returned audio streams through the media layer to the client before the full response completes where supported.
 7. **Session Continuity:** The runtime updates conversation context, delivered-response history and action status for the next turn. After reconnection, it checks completed operations before retrying a request.
 
@@ -140,6 +143,12 @@ SAP AI Core forms the target inference boundary, with language model access thro
 ### Agent and conversation design
 
 A voice persona defines response length, tone and clarification behavior. Specialized agents divide business capabilities along explicit responsibility boundaries, with handoffs transferring relevant context, authorization scope and pending-action status. Turn-taking policies account for silence, incomplete phrases and interruptions.
+
+### A2A connectivity and mediation
+
+Hybrid landscapes connect the voice agent to SAP and non-SAP agentic platforms over agent-to-agent interaction. SAP Integration Suite positions in front of the SAP Agent Gateway to address cross-cutting concerns on this path: authentication, authorization, rate limiting and quotas enforced centrally, with load balancing, routing and payload mediation for interoperability across heterogeneous platforms.
+
+Delivery semantics depend on the integration path rather than the A2A protocol. Persistence, retry, acknowledgment, duplicate handling and ordering follow the adapters and protocols actually used, and exactly-once business processing requires appropriate receiver behavior. Event-driven messaging decouples inter-agent interactions, with the delivery and recovery guarantees of the chosen broker and adapters specified and tested. Monitoring and reporting across this layer provide visibility into agent usage, performance trends and inter-agent traffic for compliance and operational governance.
 
 ### Managed inference on SAP AI Core
 
@@ -192,6 +201,7 @@ Dedicated speech-to-text and text-to-speech models are planned for SAP AI Core. 
 - [SAP AI Core](https://discovery-center.cloud.sap/serviceCatalog/1f756a52-8968-4ec4-92d0-f9bddf552ea3)
 - [SAP Generative AI Hub](https://help.sap.com/docs/ai-launchpad/sap-ai-launchpad/generative-ai-hub)
 - [SAP Agent Gateway](https://help.sap.com/docs/CROSS_DOMAIN_AGENTS/4d8be6737cf24797bf753cbcc6e2288f/c8fd0360422243ea91d017f880aca851.html)
+- [SAP Integration Suite](https://help.sap.com/docs/integration-suite)
 - [LiveKit](https://livekit.io/)
 - [NVIDIA Nemotron](https://developer.nvidia.com/nemotron)
 - [NVIDIA NIM](https://www.nvidia.com/en-us/ai/)
