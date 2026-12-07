@@ -2,11 +2,14 @@
 id: id-ra0041
 slug: /ref-arch/1e187151f0
 sidebar_position: 410
+sidebar_custom_props:
+  category_index:
+    - ai
 title: Enterprise Voice Agents on SAP AI Core
 description: >-
-  A cascading voice agent pipeline for enterprise production over WebRTC
-  transport and self-hosted speech models on SAP AI Core, with a latency budget
-  tuned for what users actually perceive.
+  An enterprise voice agent architecture connecting real-time audio, modular
+  speech inference on SAP AI Core and governed business actions, with design
+  considerations for latency, safety and resilience.
 keywords:
   - sap
   - voice agent
@@ -36,145 +39,169 @@ contributors:
   - meena
 last_update:
   author: guilherme-segantini
-  date: 2026-11-10
+  date: 2026-12-04
 ---
 
 # Enterprise Voice Agents on SAP AI Core
 
-A voice agent that books a flight in a controlled demonstration is a different engineering problem from one that serves a sales representative in a moving car or a procurement manager on a factory floor. Human perception sets a hard constraint. Conversation feels natural below 500 milliseconds of end-to-end latency, tolerable up to two seconds, and users abandon the interaction beyond four seconds. The measured baseline before optimization sits between two and four seconds, before network jitter, custom enterprise vocabulary, multilingual input and compliance controls are accounted for. This reference architecture describes the structure that closes the gap between a voice demonstration and a production enterprise service.
+Enterprise voice agents connect spoken requests to business capabilities under variable network conditions, specialized terminology and enterprise security requirements. Production conversations require coordinated audio transport, speech recognition, reasoning and speech synthesis, with explicit controls for turn-taking and authorized business execution. Response latency, recognition accuracy and operation status determine the reliability of the interaction.
 
-:::info Disclaimer
-This architecture references NVIDIA Nemotron speech model availability on SAP AI Core planned for Q4 2026. Statements about planned features, timelines and availability are forward-looking and subject to change. Refer to the SAP Road Map Explorer for current information.
-:::
+The architecture combines real-time audio transport, a modular voice agent runtime and a target inference boundary on SAP AI Core. Authorized tools and optional agent delegation connect the conversation to enterprise systems.
 
 ## Architecture
-
-The target architecture connects real-time communication, streaming speech inference and agent orchestration. WebRTC transports bidirectional audio with low latency and maintains conversational continuity under jitter, packet loss and variable mobile connectivity before audio reaches the speech pipeline.
-
-SAP AI Core provides the managed inference environment for supported voice models. The agent server processes the resulting transcript and produces a spoken response through a cascade of independently replaceable components.
 
 ```mermaid
 flowchart LR
     subgraph EDGE["Real-Time Edge"]
-        CL["Client<br/>Microphone and Speaker"]
-        LK["LiveKit<br/>WebRTC transport, jitter, packet loss"]
+        CL["Voice Client<br/>Microphone and Speaker"]
+        MEDIA["Real-Time Media Layer<br/>WebRTC transport"]
     end
 
-    subgraph AGENT["Agent Server (LiveKit streaming plugin cascade)"]
+    subgraph AGENT["Voice Agent Runtime"]
         direction TB
-        VAD["VAD and<br/>Semantic Turn Detection"]
-        ORCH["Agent Orchestration Harness<br/>memory, LLM, tool calls"]
+        VAD["Voice Activity Detection"]
+        TURN["Semantic Turn Detection"]
+        ORCH["Agent Orchestration<br/>context, LLM, tool calls"]
     end
 
-    subgraph AICORE["SAP AI Core (tenant boundary)"]
+    subgraph AICORE["SAP AI Core<br/>Target inference boundary"]
         direction TB
-        STT["NVIDIA Nemotron ASR<br/>speech-to-text"]
-        TTS["NVIDIA Magpie TTS Multilingual<br/>text-to-speech"]
+        STT["Speech-to-Text"]
+        LLM["LLM Inference<br/>via Generative AI Hub"]
+        TTS["Text-to-Speech"]
     end
 
-    ES["Enterprise Systems<br/>registered tools and APIs"]
+    JOULE["Joule Integration<br/>Proposed delegation boundary"]
+    ES["Enterprise Systems<br/>Authorized tools and APIs"]
 
-    CL -- "audio in" --> LK
-    LK -- "audio stream" --> VAD
-    VAD -- "endpointed audio" --> STT
-    STT -- "transcript" --> ORCH
+    CL -- "audio in" --> MEDIA
+    MEDIA -- "audio stream" --> VAD
+    VAD -- "speech audio" --> STT
+    STT -- "transcript" --> TURN
+    TURN -- "completed turn" --> ORCH
+    ORCH -- "prompt" --> LLM
+    LLM -- "response tokens" --> ORCH
     ORCH -- "response text" --> TTS
-    TTS -- "audio out" --> LK
-    LK -- "playback" --> CL
-
-    ORCH -- "tool calls" --> ES
-    ES -- "tool results" --> ORCH
+    TTS -- "audio out" --> MEDIA
+    MEDIA -- "playback" --> CL
+    ORCH -. "delegated request and result" .-> JOULE
+    JOULE -. "business capability access" .-> ES
+    ORCH -- "authorized tool calls and results" --> ES
 
     classDef sap fill:#EBF8FF,stroke:#0070F2,stroke-width:1px,color:#1D2D3E,font-size:13px
     classDef edge fill:#F5F6F7,stroke:#475E75,stroke-width:1px,color:#1D2D3E,font-size:13px
     classDef data fill:#66B2FF,stroke:#006EAF,stroke-width:1px,color:#FFFFFF,font-size:13px
-    class CL,LK edge
-    class VAD,ORCH,STT,TTS sap
+    class CL,MEDIA edge
+    class VAD,TURN,ORCH,STT,LLM,TTS,JOULE sap
     class ES data
 ```
 
-| Component | Description |
-|---|---|
-| Real-Time Edge | WebRTC transports low-latency, bidirectional audio and absorbs jitter and packet loss before audio reaches the speech pipeline. This maintains conversational continuity across variable mobile and enterprise network conditions. LiveKit Cloud provides the implementation example for this real-time media layer. |
-| Agent Server | Processes voice through a streaming cascade of Voice Activity Detection, semantic turn detection, large language model with tool calls, speech-to-text and text-to-speech. LiveKit provides the implementation example for the streaming plugin framework, and a custom plugin routes speech inference to SAP AI Core. Each stage is an independent intervention point. |
-| Orchestration | The agent orchestration harness manages memory and large language model calls, and issues tool calls to enterprise systems. |
-| Speech Inference | SAP AI Core serves supported speech models through a managed inference runtime. NVIDIA Nemotron ASR provides the speech-to-text implementation example, and NVIDIA Magpie TTS Multilingual provides the text-to-speech implementation example. Both are served through NVIDIA NIM. |
-| SAP AI Core | Supplies managed hosting and inference for supported voice models together with governance, monitoring and lifecycle-management capabilities required for enterprise operation. The managed inference layer keeps speech models replaceable without customers maintaining model-serving infrastructure. Inference runs within the tenant boundary with resource-group separation for multi-tenant isolation. |
-| SAP Agent Gateway | Extends the platform by routing and authorizing tool calls to enterprise systems. |
+### Voice client and real-time media
+
+- **Voice Client:** The client captures microphone input, publishes an audio stream and plays the returned speech as audio becomes available. Transcript display, visual confirmation and a text alternative support verification of consequential actions and continuity when speech is unsuitable.
+- **Real-Time Media Layer:** WebRTC carries bidirectional audio between the client and voice agent server, with media handling for jitter and packet loss. The implementation example uses LiveKit for this transport layer. Media-session handling remains separate from conversation state and business execution.
+
+### Voice agent runtime
+
+The runtime owns the conversation session and coordinates the cascading pipeline: speech-to-text, large language model reasoning with tool calls and text-to-speech. LiveKit Agents provides the implementation example for the runtime framework, with plugins connecting the pipeline to model services. A custom speech-inference plugin provides the integration point for the target SAP AI Core endpoints. The runtime selects language settings, applies supported enterprise-vocabulary controls and adapts streaming behavior to the selected model and endpoint.
+
+- **Voice Activity and Turn Detection:** Acoustic voice activity detection identifies speech and silence; semantic turn detection assesses whether the spoken thought is complete. Silero VAD and LiveKit turn detection provide implementation examples. These signals govern response timing and interruption handling, with separate controls for ending a user turn and yielding during playback.
+- **Conversation and Agent Orchestration:** The orchestration layer maintains conversation history, supplies instructions and tool definitions to the language model and incorporates returned business results into subsequent reasoning. Business logic executes can be encapsulated within the runtime or tool calls and agent delegation cross explicit authorization boundaries.
+- **Streaming and Playback Control:** Model adapters exchange audio, transcripts, response text and synthesized audio with the corresponding pipeline stages. The runtime schedules playback and handles interruptions, keeping conversation history aligned with the response actually delivered. Cancellation of generation or playback remains separate from cancellation of a business operation.
+
+### Inference on SAP AI Core
+
+SAP AI Core forms the target inference boundary, with language model access through SAP Generative AI Hub and planned speech-to-text and text-to-speech model support. Conversation state, turn-taking and business orchestration remain in the voice agent runtime. Model-specific adapters isolate inference interfaces from conversation logic.
+
+- **Speech-to-Text:** Speech recognition converts incoming speech into transcripts for turn detection and reasoning. The adapter exposes partial and final transcripts where the selected endpoint supports streaming recognition. NVIDIA Nemotron ASR provides the speech-to-text implementation example, with NVIDIA NIM as the serving layer. The selected model and endpoint define the available recognition capabilities.
+- **Language Model Inference:** SAP Generative AI Hub provides the target reasoning path for request interpretation, tool selection and response generation. The inference interface accepts the runtime's conversation context and tool schemas and returns generated text or tool-call requests.
+- **Inference Orchestration:** Where the use case requires chaining multiple model calls, this reference architecture recommends SAP Generative AI Hub orchestration. The orchestration layer composes prompt instructions, user input and grounding context into each model request and applies centralized templating, grounding, data masking and I/O filtering as governance at the inference boundary.
+- **Text-to-Speech:** Speech synthesis converts response text into audio for playback. The adapter submits incremental text or sentence-sized segments and returns audio as the selected endpoint makes it available. NVIDIA Magpie TTS Multilingual provides the text-to-speech implementation example, served through NVIDIA NIM. Voice selection, pronunciation controls and audio-streaming behavior depend on the chosen model and endpoint.
+
+### Business integration and execution
+
+- **Joule Integration:** Optional delegation through SAP Agent Gateway reuses available SAP Joule agents with predefined business logic and SAP system integrations. The proposed delegation boundary defines identity propagation, relevant context, request routing and result handling. The delegated agent handles its business capability and returns the result to the voice runtime.
+- **Enterprise Access:** Authorized tools and APIs expose business capabilities with explicit input schemas, argument validation and execution-time access checks. Direct execution and delegated execution have one owner per request, with confirmation policies for consequential actions. The execution layer records business results and operation status for subsequent turns and recovery.
+
+:::info Disclaimer
+As of December 2026, this reference architecture describes planned speech-to-text and text-to-speech support on SAP AI Core and a proposed Joule delegation boundary. Speech-model availability, endpoint capabilities and the delegation contract require confirmation for the intended deployment. Joule Work and mobile integration remain proposed entry points. Refer to SAP Road Map Explorer and the relevant service documentation for current availability.
+:::
 
 ## Flow
 
-A user turn passes through the cascade from microphone to spoken response. What the user perceives is Time to First Audio, the gap between the end of their turn and the first audio the agent speaks.
+1. **Audio Capture:** An authenticated client publishes microphone audio over WebRTC through the media layer to the voice agent runtime.
+2. **Speech Recognition:** The speech-to-text adapter forwards incoming audio to the recognition endpoint. Partial and final transcripts feed conversation processing where supported by the endpoint.
+3. **Turn Completion:** Acoustic speech and silence signals combine with semantic turn detection to determine when the runtime starts responding.
+4. **Request Interpretation:** The orchestration layer sends the transcript, relevant conversation history and tool definitions to language model inference. The model returns a clarification, response text or a tool-call request.
+5. **Business Execution:** The runtime executes local business logic, invokes an authorized tool or delegates through the proposed Joule integration boundary. Business results return to the orchestration layer for further reasoning.
+6. **Speech Synthesis and Playback:** Response text grounded in the business result passes to the text-to-speech adapter incrementally or in sentence-sized segments. Returned audio streams through the media layer to the client before the full response completes where supported.
+7. **Session Continuity:** The runtime updates conversation context, delivered-response history and action status for the next turn. After reconnection, it checks completed operations before retrying a request.
 
-1. **Audio Capture.** The client streams microphone audio over WebRTC. LiveKit provides the implementation example for the transport layer, which absorbs jitter and packet loss before the audio reaches the pipeline.
-2. **Voice Activity Detection.** A lightweight Voice Activity Detection pass runs first to detect user voice and separate speech from background noise.
-3. **Speech-to-Text.** NVIDIA Nemotron ASR provides the streaming speech-to-text implementation example on SAP AI Core. Vocabulary boosting and custom pronunciation apply at this layer.
-4. **Semantic Turn Detection.** Turn detection determines whether the user has finished the thought, gating the transition from listening to responding.
-5. **Reasoning and Tool Calls.** The agent orchestration harness invokes the large language model, which reasons over the transcript, conversation history and tool results from enterprise systems. Registered tools connect the platform to enterprise systems, and SAP Agent Gateway provides an extension point for governed tool access.
-6. **Text-to-Speech.** NVIDIA Magpie TTS Multilingual provides the streaming text-to-speech implementation example on SAP AI Core. The model converts the response to audio sentence by sentence, with pronunciation dictionaries applied for correct spoken terminology.
-7. **Audio Playback.** LiveKit streams audio back to the client before generation completes. This shortens the wait the user experiences and maintains the WebRTC media session through changing network conditions.
+## Design Considerations
 
-## When to use
+### Agent and conversation design
 
-- Enterprise voice interactions run over consumer network conditions such as mobile networks, variable bandwidth and occasional packet loss, where a single-model design offers no point of intervention.
-- Conversations span 10 or more minutes and accumulate verbose tool-call context from procurement or ERP systems, exceeding the context window of current speech-to-speech models.
-- Data residency, sovereignty or biometric-privacy obligations require speech data to stay within the tenant boundary on controlled compute.
-- Domain vocabulary includes transaction codes, abbreviations and industry jargon that general-purpose speech models transcribe incorrectly.
-- Individual pipeline stages must be evaluated, customized and replaced independently as the speech model landscape changes.
+A voice persona defines response length, tone and clarification behavior. Specialized agents divide business capabilities along explicit responsibility boundaries, with handoffs transferring relevant context, authorization scope and pending-action status. Turn-taking policies account for silence, incomplete phrases and interruptions.
 
-## Characteristics
+### Managed inference on SAP AI Core
 
-1. **Cascading over single-pass.** Separate components for speech-to-text, large language model and text-to-speech replace a single speech-to-speech model. The cascade provides direct control over each stage, so components are evaluated, customized and replaced independently without rebuilding the agent.
+Voice streams carry tone, pace and stress patterns with potential biometric significance. Applicable privacy obligations depend on jurisdiction and the use of voice data for identification. Tenant-hosted speech inference places audio processing on controlled compute; residency and isolation requirements apply to each service in the deployment.
 
-2. **Perceived latency over measured latency.** Streaming large language model output to text-to-speech sentence by sentence hides generation latency beyond the first sentence, and streaming audio playback before generation completes shortens the perceived wait. A pipeline that streams at both ends delivers Time to First Audio well below the total generation time.
+A shared inference layer centralizes vocabulary configurations, pronunciation dictionaries and fine-tuned weights for reuse across agents. Serving stacks with cross-session key-value cache reuse reduce repeated computation for common language model prompts and context prefixes.
 
-3. **Managed voice-model inference.** SAP AI Core serves supported open speech models within the tenant boundary with no third-party data egress. NVIDIA Nemotron ASR and NVIDIA Magpie TTS Multilingual demonstrate the supported-model approach, while SAP AI Core operates the inference layer and enables customization reuse across the agent fleet.
+### Cascade and speech-to-speech
 
-4. **Replaceable speech layer.** SAP AI Core keeps the speech-model layer replaceable while the LiveKit plugin framework keeps each streaming stage modular. This separation preserves the agent implementation while the underlying supported model changes.
+The cascade provides separate intervention points for recognition, reasoning and synthesis, supporting stage-level evaluation and terminology controls. An integrated speech-to-speech model shortens the processing path while reducing stage-level control. Selection also depends on whether the model's context window accommodates long conversations and verbose tool results from procurement or ERP systems.
 
-5. **Vocabulary correction at the serving layer.** Vocabulary boosting and pronunciation dictionaries apply at the speech-to-text and text-to-speech stages without retraining the base model. Correction at speech-to-text protects downstream reasoning, and correction at text-to-speech protects spoken output.
+Custom vocabulary addresses transaction codes, abbreviations and industry terminology. Domain-specific test sets include SAP terms such as SE38, ATC and BAPI, which general-purpose models often transcribe incorrectly. Recognition errors affect downstream reasoning, while pronunciation errors affect spoken comprehension.
 
-6. **Graceful handling of production failure modes.** Layered detection reduces false triggers from background noise, streaming intermediate updates fill the silence during long tool calls, and a production evaluation loop measures quality against real conversation dynamics.
+Vocabulary boosting and pronunciation dictionaries apply at the speech-to-text and text-to-speech stages without retraining the base model. The selected model determines which streaming, vocabulary and pronunciation controls are available. Configured lexicons and pronunciation rules are versioned and evaluated per model and language, and ambiguous identifiers require clarification before business execution.
 
-## The latency budget
+### Performance and latency
 
-Time to First Audio is the sum of four components. These are speech-to-text final-transcript latency, large language model time to first token, text-to-speech time to first byte and endpointing with orchestration overhead. Measured Time to First Audio is about two seconds without a tool call and three seconds or more when a tool call is involved.
+Time to First Audio measures the interval from the end of a user turn to the first audible response. The budget combines speech-to-text final-transcript latency, language model time to first token, text-to-speech time to first byte and endpointing with orchestration overhead.
 
-The component breakdown shows where optimization has the largest effect. Speech-to-text compute is about 300 milliseconds, so a 20 percent improvement saves roughly 60 milliseconds. That is negligible next to a tool call that runs a second or longer, or a large language model first-token latency of 0.9 to 1.7 seconds. The clearest reductions come from cutting tool-call round-trip time and routing simpler turns to a lower-latency large language model.
+:::info Measurement Scope
+A limited internal baseline recorded approximately two seconds to first audio without a tool call and three seconds or more with a tool call. These observations are early signals; they do not establish production benchmarks across models, languages or network conditions.
+:::
 
-- **Stream at both ends.** Streaming large language model output to text-to-speech and streaming audio playback before generation completes separate perceived latency from total generation time. Most latency optimization lives in that gap.
-- **Place infrastructure close.** Co-locating the agent server with the model serving layer in the same region or a dedicated low-latency tunnel removes a full network round-trip from every inference call.
+Stage-level timing identifies the largest contributors to response latency. In the internal baseline, speech-to-text compute took approximately 300 milliseconds, while language model first-token latency ranged from 0.9 to 1.7 seconds. Tool-call duration and model routing therefore provide priority areas for optimization in that measured configuration.
 
-## Self-hosting the speech models
+Streaming text into speech synthesis and starting playback before generation completes reduce the delay to the first audible response. Regional co-location reduces network transit time between the runtime and inference services. Warm model serving limits cold-start delays on the first turn.
 
-A voice interaction is a continuous audio stream carrying tone, pace and stress patterns that can function as biometric identifiers. Depending on jurisdiction, this subjects voice data to biometric privacy regulation beyond general data protection rules, which makes the audio stream one of the most sensitive data types in the enterprise stack.
+Long-running operations provide intermediate updates grounded in backend state to maintain conversational continuity. Latency objectives distinguish acknowledgement from the first substantive answer and report typical and tail behavior under representative network conditions.
 
-- **Data protection and sovereign cloud.** Speech data processed by self-hosted models does not traverse outside the data residency perimeter. Inference runs within the tenant boundary on SAP-controlled compute with resource-group separation for multi-tenant isolation.
-- **Co-location latency.** Co-locating the voice agent and the model serving layer removes a full network round-trip from every inference call.
-- **Reuse across agents.** Vocabulary boosting, pronunciation dictionaries and fine-tuned weights built for one voice agent are shared across the entire agent fleet. With a third-party hosted model, customizations are scoped to a single integration.
-- **KV cache efficiency.** Self-hosted inference shares KV cache across concurrent sessions. For deployments where many users share common system prompts, context prefixes or grounding data, this compounds into meaningful compute savings.
+### Security and safety
 
-SAP AI Core serves supported open speech models within the tenant boundary, eliminating third-party data egress. NVIDIA Nemotron ASR and NVIDIA Magpie TTS Multilingual demonstrate this managed inference approach through NVIDIA NIM, without requiring customers to maintain model-serving infrastructure.
+The session binds client identity to a scoped business authorization context. Tools enforce access at execution time, independently of model-generated arguments. Audio, transcripts, conversation state and telemetry have explicit retention and access policies.
 
-## The enterprise vocabulary gap
+End-to-end residency depends on the media layer, runtime, speech models and delegated services. Each component's processing location and data-handling contract form part of the deployment boundary.
 
-General-purpose speech models are trained on broad datasets, while enterprise vocabulary is narrow, specialized and often organization-specific. SAP terminology contains abbreviations that resemble noise to a general model, product names with precise pronunciations and industry jargon that changes by vertical. Terms such as SE38, ATC and BAPI are not recognized correctly by general-purpose models.
+Spoken instructions and tool-returned content remain untrusted inputs. Allowlisted operations, argument validation and explicit approval protect consequential actions. Sensitive information is excluded from routine telemetry, and evaluation datasets follow the same data-handling controls as production conversations.
 
-Accuracy matters at both ends of the pipeline. If speech-to-text transcribes a transaction code incorrectly, the large language model reasons from faulty input and downstream actions may be affected. If text-to-speech mispronounces a familiar business term, users lose confidence in the assistant.
+### Evaluation and observability
 
-NVIDIA Nemotron ASR and NVIDIA Magpie TTS Multilingual demonstrate speech-serving capabilities that address both ends of the pipeline without retraining. NVIDIA Nemotron ASR supports vocabulary boosting and custom pronunciation through lexicon mapping. NVIDIA Magpie TTS Multilingual supports SSML controls including phoneme tags for exact phonetic pronunciation and custom pronunciation dictionaries at the grapheme-to-phoneme level.
+Evaluation covers transcription, domain terminology, intent resolution, tool selection and final business state. Audio scenarios exercise background noise, accents, silence, interruptions and pronunciation. Model changes are assessed against the same representative scenarios, with human review for high-impact outcomes. Transcript-only evaluation leaves audio and turn-taking behavior unmeasured.
 
-## Production failure modes
+Session-correlated telemetry records stage timing, turn-detection decisions, model errors, handoffs and tool outcomes. Separate metrics track recognition quality, response latency and business completion. Diagnostic records distinguish an executed action from successful audio delivery, while redaction limits exposure of conversation content.
 
-Controlled environments hide failure modes that surface when real users arrive. Each failure mode has a corresponding mitigation in the cascade.
+### Reliability and resilience
 
-- **False positives in detection.** Background noise from a factory floor, moving car or open-plan office triggers speech detection and interrupts the agent mid-response. Layered detection addresses this, with a lightweight Voice Activity Detection first pass and semantic turn detection as the gate.
-- **Agent timeouts.** When a backend tool call exceeds the latency budget, the user hears silence, which reads as a dropped call. The mitigation is streaming meaningful intermediate updates grounded in what the backend has returned, rather than generic fillers.
-- **Insufficient offline evaluation.** Curated test sets do not capture distracted users, non-native speakers or operators under fatigue. An automated evaluation loop feeds production transcripts into a large-language-model-as-judge pipeline with a human in the loop, measuring quality continuously against real interactions.
+Provider timeouts, bounded retries and fallback policies constrain dependency failures. Speech-model switching requires compatible interfaces, acceptable terminology accuracy and equivalent data-handling controls. Fallback evaluation includes availability, accuracy, latency and residency. Switching during a turn requires an explicit state-recovery policy.
+
+Business operations use idempotency or reconciliation where supported. Reconnection restores session context and checks action status before repeating a request. Channel rollout validates microphone permissions, audio routing, interrupted sessions and a text alternative.
+
+## Reasonable Alternatives
+
+- **Other Connectivity Paths:** WebSocket-based audio transport or telephony integration addresses different client and network constraints. The comparison includes media handling, connection recovery, deployment complexity and channel requirements.
+- **Real-Time Speech-to-Speech:** An integrated model combines audio understanding and response generation. Selection depends on tool integration, interruption behavior, terminology control and the evidence available for evaluating business outcomes.
+- **External Speech Inference:** An external inference service introduces a separate dependency and data-processing boundary. Residency, customization, latency and fallback requirements determine suitability for each deployment.
 
 ## Services and Components
 
 - [SAP AI Core](https://discovery-center.cloud.sap/serviceCatalog/1f756a52-8968-4ec4-92d0-f9bddf552ea3)
+- [SAP Generative AI Hub](https://help.sap.com/docs/ai-launchpad/sap-ai-launchpad/generative-ai-hub)
+- [SAP Agent Gateway](https://help.sap.com/docs/CROSS_DOMAIN_AGENTS/4d8be6737cf24797bf753cbcc6e2288f/c8fd0360422243ea91d017f880aca851.html)
 - [LiveKit](https://livekit.io/)
 - [NVIDIA Nemotron](https://developer.nvidia.com/nemotron)
 - [NVIDIA NIM](https://www.nvidia.com/en-us/ai/)
@@ -182,6 +209,14 @@ Controlled environments hide failure modes that surface when real users arrive. 
 ## Resources
 
 - [SAP AI Core documentation](https://help.sap.com/docs/ai-core)
+- [SAP Generative AI Hub documentation](https://help.sap.com/docs/ai-launchpad/sap-ai-launchpad/generative-ai-hub)
+- [SAP Agent Gateway documentation](https://help.sap.com/docs/CROSS_DOMAIN_AGENTS/4d8be6737cf24797bf753cbcc6e2288f/c8fd0360422243ea91d017f880aca851.html)
 - [SAP Road Map Explorer](https://roadmaps.sap.com/)
+- [Set Up SAP AI Core Generative AI Hub](https://discovery-center.cloud.sap/missiondetail/4403/)
 - [LiveKit documentation](https://docs.livekit.io/)
 - [NVIDIA NIM](https://www.nvidia.com/en-us/ai/)
+
+## Related Missions
+
+- [Integrating Joule Agents into Your Ecosystem (Inbound A2A)](https://architecture.learning.sap.com/docs/ref-arch/fe0d1d)
+- [A2A and MCP for AI Agent Interoperability at SAP](https://architecture.learning.sap.com/docs/ref-arch/76ec36)
