@@ -556,7 +556,9 @@ export default function SlashCommandPlugin() {
 
   const filteredOptions = useMemo(() => {
     const isArticle = getActiveDocument()?.isArticle ?? false;
-    const available = isArticle ? allCommands.filter((c) => c.id !== 'drawio') : allCommands;
+    const available = isArticle
+      ? allCommands.map((c) => (c.id === 'drawio' ? { ...c, disabled: true } : c))
+      : allCommands;
     if (!queryString) return available;
     const query = queryString.toLowerCase();
     return available.filter(
@@ -577,6 +579,7 @@ export default function SlashCommandPlugin() {
 
   const selectOption = useCallback(
     (option: CommandOption) => {
+      if (option.disabled) return;
       // First, delete the "/" and any query text atomically
       const state = editor.state;
       const selection = editor.selection;
