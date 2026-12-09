@@ -18,7 +18,7 @@ export default function ProtectedRoute({ children }: { children: ReactNode }) {
 
     const { backendUrl, authProviders } = siteConfig.customFields as {
         backendUrl: string;
-        authProviders: Record<string, 'btp' | 'github'>;
+        authProviders: Record<string, 'sap' | 'github'>;
     };
 
     if (loading) {
