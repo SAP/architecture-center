@@ -57,7 +57,7 @@ function AuthenticatedQuickStartView() {
     const { users, token, sapAuthToken } = useAuth();
     const { expressBackendUrl, backendUrl } = siteConfig.customFields as { expressBackendUrl: string; backendUrl: string };
     const [initialized, setInitialized] = useState(false);
-    const isSapAuthenticated = users.github?.isSapEmployee === true || users.btp !== null;
+    const isSapAuthenticated = users.github?.isSapEmployee === true || users.sap !== null;
     const pendingActionHandledRef = useRef(false);
 
     useEffect(() => {
@@ -88,7 +88,7 @@ function AuthenticatedQuickStartView() {
         }
     }, [initialized, documents, activeDocumentId, openDocument]);
 
-    // On return from BTP SSO: resume the pending "open article" action
+    // On return from SAP SSO: resume the pending "open article" action
     useEffect(() => {
         const pending = sessionStorage.getItem('pendingAction');
         if (!pending) return;
@@ -105,11 +105,11 @@ function AuthenticatedQuickStartView() {
         }
     }, []);
 
-    // Redirect a GitHub-only user through BTP SSO, then resume on return
+    // Redirect a GitHub-only user through SAP SSO, then resume on return
     const handleSapLogin = useCallback(() => {
         sessionStorage.setItem('pendingAction', 'openArticle');
         const originUri = encodeURIComponent(`${window.location.origin}${window.location.pathname}`);
-        window.location.href = `${backendUrl}/user/login?origin_uri=${originUri}&provider=btp`;
+        window.location.href = `${backendUrl}/user/login?origin_uri=${originUri}&provider=sap`;
     }, [backendUrl]);
 
     // Re-authenticate after a session expiry WITHOUT forcing the new-article form.
@@ -117,7 +117,7 @@ function AuthenticatedQuickStartView() {
     // so we deliberately do NOT set the 'openArticle' pendingAction here.
     const handleSessionReauth = useCallback(() => {
         const originUri = encodeURIComponent(`${window.location.origin}${window.location.pathname}`);
-        window.location.href = `${backendUrl}/user/login?origin_uri=${originUri}&provider=btp`;
+        window.location.href = `${backendUrl}/user/login?origin_uri=${originUri}&provider=sap`;
     }, [backendUrl]);
 
     const handleAddNew = useCallback((parentId: string | null = null) => {

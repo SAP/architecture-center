@@ -44,7 +44,7 @@ export default function NavigationCard({
     const { backendUrl, expressBackendUrl, authProviders } = siteConfig.customFields as {
         backendUrl: string;
         expressBackendUrl: string;
-        authProviders: Record<string, 'btp' | 'github'>;
+        authProviders: Record<string, 'sap' | 'github'>;
     };
 
     const resolvedLogo = colorMode === 'dark' && logoDark ? logoDark : logoLight;
@@ -58,7 +58,7 @@ export default function NavigationCard({
 
     const shouldShowLockIcon = alwaysShowLock || isLoggedInWithWrongProvider || isLoggedOutAndProtected;
 
-    const handleLogin = (provider: 'btp' | 'github', destinationLink: string) => {
+    const handleLogin = (provider: 'sap' | 'github', destinationLink: string) => {
         const baseUrl = window.location.origin;
         const originUri = encodeURIComponent(baseUrl + destinationLink);
 
@@ -108,8 +108,8 @@ export default function NavigationCard({
     if (requiredProvider) {
         if (!user || user.provider !== requiredProvider) {
             // User is either not logged in or logged in with wrong provider
-            const providerDisplayName = requiredProvider === 'btp' ? 'SAP' : 'GITHUB';
-            const currentProviderDisplayName = user?.provider === 'btp' ? 'SAP' : 'GITHUB';
+            const providerDisplayName = requiredProvider === 'sap' ? 'SAP' : 'GITHUB';
+            const currentProviderDisplayName = user?.provider === 'sap' ? 'SAP' : 'GITHUB';
 
             const tooltip = !user
                 ? `Requires ${providerDisplayName} login. Click to login.`
