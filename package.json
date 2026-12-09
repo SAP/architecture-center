@@ -1,6 +1,6 @@
 {
     "name": "sap-architecture-center",
-    "version": "v3.2649.2",
+    "version": "v3.2650.2",
     "private": true,
     "scripts": {
         "clean": "rm -rf build",

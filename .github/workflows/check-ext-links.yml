@@ -120,7 +120,22 @@ jobs:
           # redirect errors) are not HTTP status codes, so they are unaffected by
           # --accept and still fail. Kept in sync with the periodic checker in
           # link-watcher.yml.
-          args: --max-concurrency 4 --accept 100..=403,405..=409,411..=999 --verbose --no-progress -- ${{ steps.scope.outputs.files }}
+          #
+          # This check validates EXTERNAL (http/https) links only. Internal links
+          # use Docusaurus routing: root-relative links (e.g. "/docs/ref-arch/<id>")
+          # resolve via each page's front-matter `slug`, not a file on disk, so
+          # lychee cannot resolve them and reported every one as a false "Cannot
+          # resolve root-relative link" error. That error is raised while lychee
+          # collects links, before any URL filter runs, so --exclude alone cannot
+          # suppress it. --root-dir gives those links an absolute base so they
+          # resolve to file:// URIs instead of erroring; --exclude ^file: then
+          # drops every local (file://) link — both root-relative and
+          # directory-relative — leaving only outbound web URLs. Internal links
+          # are NOT validated here: relative Markdown file links are enforced by
+          # the Docusaurus build (onBrokenMarkdownLinks: 'throw'), but broken
+          # root-relative site routes only produce build warnings
+          # (onBrokenLinks: 'warn'), so a mistyped route is not caught anywhere.
+          args: "--max-concurrency 4 --accept 100..=403,405..=409,411..=999 --verbose --no-progress --root-dir ${{ github.workspace }} --exclude ^file: -- ${{ steps.scope.outputs.files }}"
           output: ./lychee/out.md
           jobSummary: false # we append the report ourselves (below) under a consistent heading
           fail: true
@@ -142,7 +157,7 @@ jobs:
               echo ""
               cat ./lychee/out.md
               echo ""
-              echo "> ℹ️ Among HTTP responses, only a \`404 Not Found\` or a \`410 Gone\` is reported. A link that cannot be reached at all (a refused connection, an unresolved DNS name, a TLS error, a timeout, a malformed URL, or too many redirects) also fails, because \`--accept\` only governs HTTP status codes. Every other HTTP response, including \`403\`, \`429\`, and \`5xx\`, is treated as reachable and is **not** flagged, so transient or ambiguous results do not block the PR."
+              echo "> ℹ️ Among HTTP responses, only a \`404 Not Found\` or a \`410 Gone\` is reported. A link that cannot be reached at all (a refused connection, an unresolved DNS name, a TLS error, a timeout, a malformed URL, or too many redirects) also fails, because \`--accept\` only governs HTTP status codes. Every other HTTP response, including \`403\`, \`429\`, and \`5xx\`, is treated as reachable and is **not** flagged, so transient or ambiguous results do not block the PR. Redirects (e.g. \`301\`/\`308\`) are followed and listed above under *Redirects per input*. Success depends on the final destination: the \`301\`/\`308\` status itself never blocks the PR, but a redirect whose final destination returns \`404\`/\`410\`, cannot be reached, or exceeds the redirect limit still fails."
             } >> "$GITHUB_STEP_SUMMARY"
           fi
           if [ "${{ steps.lychee.outcome }}" = "failure" ]; then

@@ -16,7 +16,9 @@ jest.mock('@ui5/webcomponents-icons/dist/AllIcons', () => ({}));
 jest.mock('lucide-react', () => ({
     Plus: (props: React.SVGProps<SVGSVGElement>) => <svg {...props} />,
     Eye: (props: React.SVGProps<SVGSVGElement>) => <svg {...props} />,
+    ChevronDown: (props: React.SVGProps<SVGSVGElement>) => <svg {...props} />,
 }));
+
 
 const documents = [
     {
