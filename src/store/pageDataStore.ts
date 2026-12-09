@@ -334,18 +334,24 @@ export const usePageDataStore = create<PageDataState>()(
                         return remoteDoc;
                     });
 
-                    // Merge local unsynced changes for articles
+                    // Merge local unsynced changes for articles. Preserve every
+                    // locally editable field, including values the user cleared
+                    // (empty/undefined), and include metadata-only edits that have
+                    // no editorState change — otherwise a reload silently restores
+                    // remote title/description/keywords/image over local edits.
                     const mergedArticles = remoteArticles.map(remoteDoc => {
                         const localDoc = get().documents.find(d => d.id === remoteDoc.id);
-                        if (localDoc && !localDoc._synced && localDoc.editorState) {
+                        if (localDoc && !localDoc._synced) {
                             console.log('[PageDataStore] Preserving local changes for article:', remoteDoc.id);
                             return {
                                 ...remoteDoc,
+                                title: localDoc.title,
+                                description: localDoc.description,
                                 editorState: localDoc.editorState,
                                 _synced: false,
-                                ...(localDoc?.keywords?.length ? { keywords: localDoc.keywords } : {}),
-                                ...(localDoc?.spotlightImage ? { spotlightImage: localDoc.spotlightImage } : {}),
-                                ...(localDoc?.newAuthor ? { newAuthor: localDoc.newAuthor } : {}),
+                                keywords: localDoc.keywords,
+                                spotlightImage: localDoc.spotlightImage,
+                                newAuthor: localDoc.newAuthor,
                             };
                         }
                         return remoteDoc;
@@ -407,7 +413,11 @@ export const usePageDataStore = create<PageDataState>()(
                                         newAuthor: doc.newAuthor ? JSON.stringify(doc.newAuthor) : null,
                                     }),
                                 }
-                            ).then(() => {
+                            ).then(response => {
+                                if (!response.ok) {
+                                    if (response.status === 403) set({ sessionExpired: true });
+                                    throw new Error(`Failed to sync article: ${response.statusText}`);
+                                }
                                 console.log('[PageDataStore] Synced local changes for article:', doc.id);
                                 set(state => ({
                                     documents: state.documents.map(d =>
