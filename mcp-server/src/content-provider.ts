@@ -1,11 +1,12 @@
-import type { ArchitectureDocument } from "./types.js";
+import type { ArchitectureDocument, SearchResult } from "./types.js";
 
 export interface ContentProvider {
   getAllDocuments(): Promise<ArchitectureDocument[]>;
 
+  /** Returns all matching documents, best match first. */
   searchDocuments(
     query: string
-  ): Promise<ArchitectureDocument[]>;
+  ): Promise<SearchResult[]>;
 
   getDocument(
     id: string
