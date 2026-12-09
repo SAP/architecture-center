@@ -101,3 +101,12 @@ AdiPleyer:
     socials:
         github: AdiPleyer
         linkedin: adi-pleyer-5844923
+
+navyakhurana:
+  name: nk test
+  title: sa
+  url: https://github.com/navyakhurana
+  image_url: https://github.com/navyakhurana.png
+  page: true
+  socials:
+    github: navyakhurana
