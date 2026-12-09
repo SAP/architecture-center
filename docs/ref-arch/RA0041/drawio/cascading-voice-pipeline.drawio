@@ -219,9 +219,9 @@
                     </mxGeometry>
                 </mxCell>
                 <mxCell id="660iHMkK_aOtxl2U48lK-689" edge="1" parent="1" source="660iHMkK_aOtxl2U48lK-631" style="rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;endArrow=blockThin;endFill=1;strokeColor=#475E75;startArrow=classicThin;startFill=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;" target="660iHMkK_aOtxl2U48lK-831">
-                    <mxGeometry relative="1" x="0.0139" as="geometry">
+                    <mxGeometry relative="1" x="0.001" as="geometry">
                         <Array as="points">
-                            <mxPoint x="1565" y="1419.58"/>
+                            <mxPoint x="1568.5" y="1419.58"/>
                             <mxPoint x="1737" y="1419.58"/>
                         </Array>
                         <mxPoint x="1461" y="1301" as="sourcePoint"/>
@@ -229,7 +229,7 @@
                     </mxGeometry>
                 </mxCell>
                 <mxCell id="660iHMkK_aOtxl2U48lK-690" connectable="0" parent="660iHMkK_aOtxl2U48lK-689" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];" value="&lt;div style=&quot;line-height: 90%;&quot;&gt;&lt;div&gt;&lt;span style=&quot;font-size: 8px;&quot;&gt;Tool calling&lt;/span&gt;&lt;/div&gt;&lt;/div&gt;" vertex="1">
-                    <mxGeometry relative="1" x="0.0023" as="geometry">
+                    <mxGeometry relative="1" x="-0.0132" as="geometry">
                         <mxPoint x="31" y="-2" as="offset"/>
                     </mxGeometry>
                 </mxCell>
