@@ -1,19 +1,42 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import '@ui5/webcomponents-icons/dist/AllIcons';
 import { usePageDataStore, Document } from '@site/src/store/pageDataStore';
-import { Plus, Eye } from 'lucide-react';
+import { Plus, Eye, ChevronDown } from 'lucide-react';
 import styles from './index.module.css';
 
 interface PageTabsProps {
     onAddNew?: (parentId: string | null) => void;
 }
 
+// Persists expand state across Editor remounts (Editor uses key={activeDocumentId})
+let _raExpanded = false;
+let _articleExpanded = false;
+
 const PageTabs: React.FC<PageTabsProps> = ({ onAddNew }) => {
     const { documents, activeDocumentId, openDocument } = usePageDataStore();
+    const [raExpanded, setRaExpanded] = useState(() => _raExpanded);
+    const [articleExpanded, setArticleExpanded] = useState(() => _articleExpanded);
+
+    const toggleRa = () => { _raExpanded = !raExpanded; setRaExpanded(!raExpanded); };
+    const toggleArticle = () => { _articleExpanded = !articleExpanded; setArticleExpanded(!articleExpanded); };
+
+    // Expand the section of the active document on load; never auto-collapse the other
+    useEffect(() => {
+        if (!activeDocumentId) return;
+        const activeDoc = documents.find((d) => d.id === activeDocumentId);
+        if (activeDoc?.isArticle) {
+            _articleExpanded = true;
+            setArticleExpanded(true);
+        } else {
+            _raExpanded = true;
+            setRaExpanded(true);
+        }
+    }, [activeDocumentId, documents]);
 
     const renderDocumentTree = (doc: Document) => {
         const children = documents.filter((child) => child.parentId === doc.id);
-        const canAddSubPage = onAddNew && !doc.isReadOnly;
+        
+        const canAddSubPage = onAddNew && !doc.isReadOnly && !doc.isArticle;
         const documentTitle = doc.title || 'Untitled Page';
         const isActive = doc.id === activeDocumentId;
 
@@ -66,10 +89,13 @@ const PageTabs: React.FC<PageTabsProps> = ({ onAddNew }) => {
         );
     };
 
-    // Separate documents into owned (author) and shared (contributor)
-    const rootDocuments = documents.filter((doc) => doc.parentId === null);
-    const myDocuments = rootDocuments.filter((doc) => !doc.isReadOnly);
-    const sharedDocuments = rootDocuments.filter((doc) => doc.isReadOnly);
+    const rootDocs = documents.filter((d) => d.parentId === null);
+    const myRaDocs = rootDocs.filter((d) => !d.isReadOnly && !d.isArticle);
+    const sharedRaDocs = rootDocs.filter((d) => d.isReadOnly && !d.isArticle);
+    const myArticleDocs = rootDocs.filter((d) => !d.isReadOnly && d.isArticle);
+
+    const hasRaDocs = myRaDocs.length > 0 || sharedRaDocs.length > 0;
+    const hasArticleDocs = myArticleDocs.length > 0;
 
     return (
         <nav className={styles.navContainer} aria-label="Reference Architecture documents">
@@ -78,46 +104,75 @@ const PageTabs: React.FC<PageTabsProps> = ({ onAddNew }) => {
                     type="button"
                     className={styles.newRefArchButton}
                     onClick={() => onAddNew(null)}
-                    title="Create new Reference Architecture"
+                    title="Create new Document"
                 >
-                    <span>New Ref Arch</span>
+
+                    <span>New Document</span>
                     <Plus size={18} aria-hidden="true" focusable="false" />
+
                 </button>
             )}
+            {onAddNew && (hasRaDocs || hasArticleDocs) && (
+                <div className={styles.sectionDivider} />
+            )}
             <div className={styles.documentsList}>
-                {/* My Documents section */}
-                {myDocuments.length > 0 && (
-                    <>
-                        {sharedDocuments.length > 0 && (
-                            <div className={styles.sectionHeader}>My Documents</div>
-                        )}
-                        {myDocuments.map((doc) => renderDocumentTree(doc))}
-                    </>
+                {!hasRaDocs && !hasArticleDocs && (
+                    <div className={styles.emptyState}>No documents yet. Create your first!</div>
                 )}
 
-                {/* Shared with me section */}
-                {sharedDocuments.length > 0 && (
-                    <>
-                        <div className={styles.sectionDivider} />
-                        <div className={styles.sectionHeader}>
-                            <span>Shared with me</span>
-                            <Eye
+                {hasRaDocs && (
+                    <div className={styles.sectionGroup}>
+                        <button
+                            className={styles.sectionToggle}
+                            onClick={toggleRa}
+                        >
+                            <span>My Reference Architectures</span>
+                            <ChevronDown
                                 size={14}
-                                className={styles.sectionIcon}
-                                aria-hidden="true"
-                                focusable="false"
+                                className={`${styles.chevronIcon} ${raExpanded ? styles.chevronExpanded : ''}`}
                             />
-                        </div>
-                        <div className={styles.sharedSection}>
-                            {sharedDocuments.map((doc) => renderDocumentTree(doc))}
-                        </div>
-                    </>
+                        </button>
+                        {raExpanded && (
+                            <div className={styles.sectionContent}>
+                                {myRaDocs.map((doc) => renderDocumentTree(doc))}
+                                {sharedRaDocs.length > 0 && (
+                                    <>
+                                        <div className={styles.sharedWithMeHeader}>
+                                            <Eye size={12} />
+                                            <span>Shared with Me</span>
+                                        </div>
+                                        <div className={styles.sharedSection}>
+                                            {sharedRaDocs.map((doc) => renderDocumentTree(doc))}
+                                        </div>
+                                    </>
+                                )}
+                            </div>
+                        )}
+                    </div>
                 )}
 
-                {/* Empty state */}
-                {rootDocuments.length === 0 && (
-                    <div className={styles.emptyState}>
-                        No documents yet. Create your first Reference Architecture!
+                {hasRaDocs && hasArticleDocs && (
+                    <div className={styles.sectionDivider} />
+                 
+                )}
+
+                {hasArticleDocs && (
+                    <div className={styles.sectionGroup}>
+                        <button
+                            className={styles.sectionToggle}
+                            onClick={toggleArticle}
+                        >
+                            <span>My Articles</span>
+                            <ChevronDown
+                                size={14}
+                                className={`${styles.chevronIcon} ${articleExpanded ? styles.chevronExpanded : ''}`}
+                            />
+                        </button>
+                        {articleExpanded && (
+                            <div className={styles.sectionContent}>
+                                {myArticleDocs.map((doc) => renderDocumentTree(doc))}
+                            </div>
+                        )}
                     </div>
                 )}
             </div>

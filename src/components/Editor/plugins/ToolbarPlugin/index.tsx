@@ -117,10 +117,11 @@ function BlockFormatDropDown() {
   );
 }
 
-function InsertDropDown({ onInsertImage, onInsertDrawio, onInsertDocx }: {
+function InsertDropDown({ onInsertImage, onInsertDrawio, onInsertDocx, isArticle }: {
   onInsertImage: () => void;
   onInsertDrawio: () => void;
   onInsertDocx: () => void;
+  isArticle?: boolean;
 }) {
   const dropDownRef = useRef<HTMLDivElement>(null);
   const [showDropDown, setShowDropDown] = useState(false);
@@ -146,7 +147,7 @@ function InsertDropDown({ onInsertImage, onInsertDrawio, onInsertDocx }: {
           <button className={styles.dropdownItem} onClick={() => { onInsertImage(); setShowDropDown(false); }}>
             <Image size={16} /> Image
           </button>
-          <button className={styles.dropdownItem} onClick={() => { onInsertDrawio(); setShowDropDown(false); }}>
+          <button className={`${styles.dropdownItem} ${isArticle ? styles.disabled : ''}`} disabled={isArticle} onClick={() => { if (!isArticle) { onInsertDrawio(); setShowDropDown(false); } }} title={isArticle ? 'Diagrams are not supported in articles' : undefined}>
             <PenTool size={16} /> Diagram
           </button>
           <button className={styles.dropdownItem} onClick={() => { onInsertDocx(); setShowDropDown(false); }}>
@@ -206,7 +207,7 @@ function AdmonitionDropDown() {
 
 export default function ToolbarPlugin() {
   const editor = useEditor();
-  const { token } = useAuth();
+  const { token, sapAuthToken } = useAuth();
   const { getActiveDocument } = usePageDataStore();
   const { siteConfig } = useDocusaurusContext();
   const backendUrl = siteConfig.customFields?.expressBackendUrl as string | undefined;
@@ -318,7 +319,7 @@ export default function ToolbarPlugin() {
           if (backendUrl && token && activeDocument?.id) {
             try {
               const api = getApiService(backendUrl);
-              const asset = await api.uploadAsset(token, activeDocument.id, file);
+              const asset = await api.uploadAsset(token, activeDocument.id, file, activeDocument.isArticle, sapAuthToken);
               assetId = asset.ID;
             } catch (uploadError) {
               console.warn('Asset upload failed, using inline data URL:', uploadError);
@@ -348,7 +349,7 @@ export default function ToolbarPlugin() {
           if (backendUrl && token && activeDocument?.id) {
             try {
               const api = getApiService(backendUrl);
-              const asset = await api.uploadAsset(token, activeDocument.id, file);
+              const asset = await api.uploadAsset(token, activeDocument.id, file, activeDocument.isArticle, sapAuthToken);
               assetId = asset.ID;
             } catch (uploadError) {
               console.warn('Asset upload failed, using inline XML:', uploadError);
@@ -468,6 +469,7 @@ export default function ToolbarPlugin() {
           onInsertImage={() => handleFileUpload('image')}
           onInsertDrawio={() => handleFileUpload('drawio')}
           onInsertDocx={() => handleFileUpload('docx')}
+          isArticle={getActiveDocument()?.isArticle}
         />
 
         <AdmonitionDropDown />
