@@ -17,18 +17,17 @@ export class HistoryManager {
     this.maxSize = maxSize;
   }
 
-  // Push current state to history
+  // Push current state to history. Callers push the state from *before* a
+  // change, so it is the state that undo restores.
   push(state: EditorState, selection: EditorSelection | null): void {
     const now = Date.now();
 
-    // Debounce rapid changes (like continuous typing)
-    if (now - this.lastPushTime < this.debounceMs && this.undoStack.length > 0) {
-      // Update the last entry instead of creating a new one
-      this.undoStack[this.undoStack.length - 1] = {
-        state: cloneState(state),
-        selection,
-      };
-    } else {
+    // Debounce rapid changes (like continuous typing): the last entry already
+    // holds the state from before the burst, so keep it instead of replacing
+    // it. Replacing it would make undo remove only the last keystroke.
+    const continuesBurst = now - this.lastPushTime < this.debounceMs && this.undoStack.length > 0;
+
+    if (!continuesBurst) {
       // Push new entry
       this.undoStack.push({
         state: cloneState(state),
@@ -71,6 +70,9 @@ export class HistoryManager {
       selection: currentSelection,
     });
 
+    // The next change starts a new entry, even right after an undo
+    this.lastPushTime = 0;
+
     // Pop and return previous state
     const entry = this.undoStack.pop()!;
     return {
@@ -88,6 +90,9 @@ export class HistoryManager {
       state: cloneState(currentState),
       selection: currentSelection,
     });
+
+    // The next change starts a new entry, even right after a redo
+    this.lastPushTime = 0;
 
     // Pop and return next state
     const entry = this.redoStack.pop()!;
