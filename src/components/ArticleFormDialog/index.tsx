@@ -220,7 +220,16 @@ export default function ArticleFormDialog({
                         {!imagePreview ? (
                             <>
                                 <div
+                                    role="button"
+                                    tabIndex={0}
+                                    aria-label="Upload a spotlight image"
                                     onClick={() => fileInputRef.current?.click()}
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'Enter' || e.key === ' ') {
+                                            e.preventDefault();
+                                            fileInputRef.current?.click();
+                                        }
+                                    }}
                                     onMouseEnter={(e) => { (e.currentTarget as HTMLDivElement).style.borderColor = 'var(--sapSelectedColor, #0a6ed1)'; (e.currentTarget as HTMLDivElement).style.color = 'var(--sapSelectedColor, #0a6ed1)'; }}
                                     onMouseLeave={(e) => { (e.currentTarget as HTMLDivElement).style.borderColor = 'var(--sapField_BorderColor, #89919a)'; (e.currentTarget as HTMLDivElement).style.color = 'var(--sapContent_LabelColor, #6a6d70)'; }}
                                     style={{
