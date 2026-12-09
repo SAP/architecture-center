@@ -151,6 +151,18 @@ test('rebuilding in one webpack process picks up an ID-only metadata change', op
     assert.equal(readdirSync(fixture.buildDir).includes(before.diagram.download), false, 'Clean builds remove the obsolete name.');
 });
 
+test('explicit YAML headers preserve leading-zero IDs in emitted downloads and artifact links', options, async (t) => {
+    const fixture = await makeFixture(t, [{ key: 'diagram', path: 'docs/ref-arch/RA0101/drawio/architecture.drawio' }]);
+    fixture.write('docs/ref-arch/RA0101/readme.md', '---yml\nid: 001234\n---\n');
+    const { emitted: first } = await fixture.build();
+    assert.match(first.diagram.download, /^architecture-001234-[0-9a-f]{16}\.drawio$/);
+    fixture.write('docs/ref-arch/RA0101/readme.md', '\uFEFF--- yaml \r\nid: 000123\r\n---\r\n');
+    const { emitted: second } = await fixture.build();
+    assert.match(second.diagram.download, /^architecture-000123-[0-9a-f]{16}\.drawio$/);
+    assert.equal(first.diagram.xml, second.diagram.xml, 'changing YAML metadata must preserve diagram bytes');
+    assert.equal(readdirSync(fixture.buildDir).includes(first.diagram.download), false, 'cached builds must remove the old lexical ID filename');
+});
+
 test('a nested document ID change updates only that document download in a cached build', options, async (t) => {
     const fixture = await makeFixture(t, [
         { key: 'top', path: 'docs/ref-arch/RA0101/drawio/architecture.drawio' },

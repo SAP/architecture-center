@@ -117,7 +117,7 @@ Note: For more information on how to access Joule and follow the detailed steps 
 
 <!-- Add your resources here -->
 
-- [Joule – SAP Product Overview](https://www.sap.com/products/artificial-intelligence/joule.html)
+- [Joule – SAP Product Overview](https://www.sap.com/products/artificial-intelligence/ai-assistant.html)
 - [Joule for SAP S/4HANA Cloud, private edition – SAP Community Blog](https://community.sap.com/t5/enterprise-resource-planning-blog-posts-by-sap/joule-for-sap-s-4hana-cloud-private-edition-a-comprehensive-setup-guide/ba-p/13786453)
 - [Navigational and Transactional capabilities with Joule in SAP S/4HANA Cloud Private Edition](https://me.sap.com/notes/3523238)
 

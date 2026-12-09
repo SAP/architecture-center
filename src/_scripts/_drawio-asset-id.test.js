@@ -5,6 +5,7 @@ const { tmpdir } = require('node:os');
 const { dirname, join } = require('node:path');
 const {
     resolveDocumentId,
+    parseDocumentId,
     normalizeDocumentFrontMatter,
     parseDocumentFrontMatter,
     sanitizeId,
@@ -65,6 +66,26 @@ test('handles BOM, CRLF, quoted keys, and whitespace around YAML syntax', (t) =>
     const source = diagram();
     readme('\uFEFF--- \r\n"id"\t: "137800"\t# note\r\n---\r\nid: outside-block\r\n');
     assert.equal(resolveDocumentId(source), '137800');
+});
+
+test('explicit YAML declarations preserve lexical ids in metadata and download filenames', (t) => {
+    const { diagram, readme } = fixture(t);
+    const source = diagram();
+    for (const language of ['yaml', ' yaml ', 'yml', '\tyml\t', '\u00a0yaml\u2003']) {
+        for (const ending of ['\n', '\r\n']) {
+            const raw = '\uFEFF' + ['---' + language, '"id": 001234', '---', 'Body'].join(ending);
+            readme(raw);
+            assert.equal(parseDocumentId(raw), '001234');
+            assert.equal(resolveDocumentId(source), '001234');
+            assert.deepEqual(normalizeDocumentFrontMatter({ id: 668, title: 'Document' }, raw), { id: '001234', title: 'Document' });
+        }
+    }
+});
+
+test('document ids reject executable and unsupported language headers', () => {
+    for (const language of ['js', 'javascript', 'json', 'toml']) {
+        assert.throws(() => parseDocumentId(['---' + language, 'id: safe', '---'].join(String.fromCharCode(10))), /only YAML is allowed/);
+    }
 });
 
 for (const line of ['id:', 'id: # no ID', 'id: null', 'id: ~', 'id: ""', 'title: Architecture']) {

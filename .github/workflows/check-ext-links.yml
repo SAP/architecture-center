@@ -108,7 +108,7 @@ jobs:
       - name: Check external links
         id: lychee
         if: steps.scope.outputs.skip != 'true'
-        uses: lycheeverse/lychee-action@f613c4a64e50d792e0b31ec34bbcbba12263c6a6 # v2.3.0
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
           # --accept 100..=403,405..=409,411..=999 accepts every HTTP status code
           # EXCEPT 404 (Not Found) and 410 (Gone), so only a definitively dead
@@ -120,7 +120,22 @@ jobs:
           # redirect errors) are not HTTP status codes, so they are unaffected by
           # --accept and still fail. Kept in sync with the periodic checker in
           # link-watcher.yml.
-          args: --max-concurrency 4 --accept 100..=403,405..=409,411..=999 --verbose --no-progress -- ${{ steps.scope.outputs.files }}
+          #
+          # This check validates EXTERNAL (http/https) links only. Internal links
+          # use Docusaurus routing: root-relative links (e.g. "/docs/ref-arch/<id>")
+          # resolve via each page's front-matter `slug`, not a file on disk, so
+          # lychee cannot resolve them and reported every one as a false "Cannot
+          # resolve root-relative link" error. That error is raised while lychee
+          # collects links, before any URL filter runs, so --exclude alone cannot
+          # suppress it. --root-dir gives those links an absolute base so they
+          # resolve to file:// URIs instead of erroring; --exclude ^file: then
+          # drops every local (file://) link — both root-relative and
+          # directory-relative — leaving only outbound web URLs. Internal links
+          # are NOT validated here: relative Markdown file links are enforced by
+          # the Docusaurus build (onBrokenMarkdownLinks: 'throw'), but broken
+          # root-relative site routes only produce build warnings
+          # (onBrokenLinks: 'warn'), so a mistyped route is not caught anywhere.
+          args: "--max-concurrency 4 --accept 100..=403,405..=409,411..=999 --verbose --no-progress --root-dir ${{ github.workspace }} --exclude ^file: -- ${{ steps.scope.outputs.files }}"
           output: ./lychee/out.md
           jobSummary: false # we append the report ourselves (below) under a consistent heading
           fail: true
@@ -142,7 +157,7 @@ jobs:
               echo ""
               cat ./lychee/out.md
               echo ""
-              echo "> ℹ️ Among HTTP responses, only a \`404 Not Found\` or a \`410 Gone\` is reported. A link that cannot be reached at all (a refused connection, an unresolved DNS name, a TLS error, a timeout, a malformed URL, or too many redirects) also fails, because \`--accept\` only governs HTTP status codes. Every other HTTP response, including \`403\`, \`429\`, and \`5xx\`, is treated as reachable and is **not** flagged, so transient or ambiguous results do not block the PR."
+              echo "> ℹ️ Among HTTP responses, only a \`404 Not Found\` or a \`410 Gone\` is reported. A link that cannot be reached at all (a refused connection, an unresolved DNS name, a TLS error, a timeout, a malformed URL, or too many redirects) also fails, because \`--accept\` only governs HTTP status codes. Every other HTTP response, including \`403\`, \`429\`, and \`5xx\`, is treated as reachable and is **not** flagged, so transient or ambiguous results do not block the PR. Redirects (e.g. \`301\`/\`308\`) are followed, counted as reachable, and listed above under *Redirects per input* for information only — they never block the PR."
             } >> "$GITHUB_STEP_SUMMARY"
           fi
           if [ "${{ steps.lychee.outcome }}" = "failure" ]; then
@@ -156,7 +171,7 @@ jobs:
       # an artifact for the PR-comment aggregator (check-pr-comment.yml) to pick up.
       - name: Upload findings for PR comment
         if: always() && steps.scope.outputs.skip != 'true'
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: pr-findings-ext-links
           path: ./lychee/out.md

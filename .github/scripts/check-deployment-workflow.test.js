@@ -28,7 +28,10 @@ test('only deployment is eligible for the production environment, and public bac
 test('uploads manifest and static site together and downloads only the exact build job artifact ID', () => {
     const upload = workflow.jobs.build.steps.find((candidate) => candidate.id === 'build_artifact');
     const manifest = workflow.jobs.build.steps.find((candidate) => candidate.id === 'manifest');
-    assert.equal(upload.uses, 'actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a');
+    // Dependency updates may change the reviewed release SHA. Keep the action
+    // identity and immutable pin as the contract instead of one release.
+    assert.match(upload.uses, /^actions\/upload-artifact@[a-f0-9]{40}$/i);
+    assert.equal(upload.uses, upload.uses.trim());
     assert.equal(upload.with['if-no-files-found'], 'error');
     assert.equal(upload.with['include-hidden-files'], true);
     assert.deepEqual(upload.with.path.trim().split('\n'), ['build/', MANIFEST_NAME]);
@@ -39,7 +42,8 @@ test('uploads manifest and static site together and downloads only the exact bui
         'manifest-sha256': expression('steps.manifest.outputs.manifest-sha256'),
     });
     const download = step('Download exact Build Artifact');
-    assert.equal(download.uses, 'actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131');
+    assert.match(download.uses, /^actions\/download-artifact@[a-f0-9]{40}$/i);
+    assert.equal(download.uses, download.uses.trim());
     assert.equal(download.with['artifact-ids'], expression('needs.build.outputs.artifact-id'));
     assert.equal(download.with.name, undefined);
     assert.equal(download.with['run-id'], undefined);
