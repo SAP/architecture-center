@@ -90,7 +90,10 @@ export const categoryIdToTags = Object.entries(tagsMap).reduce((acc, [tagKey, me
 // Document ID Matching Utilities
 // =============================================================================
 
-const HEX_ID_PATTERN = /([a-f0-9]{6})$/i;
+// Reference architecture IDs are six lowercase letters or digits (see
+// src/_scripts/_check-ids.zsh), not only hex digits: e.g. RA0039 uses 5hj89h.
+// Match the ID as a whole path segment.
+const HEX_ID_PATTERN = /(?:^|\/)([a-z0-9]{6})$/i;
 
 export function extractHexId(path: string): string | null {
   const match = path.match(HEX_ID_PATTERN);
@@ -99,7 +102,7 @@ export function extractHexId(path: string): string | null {
 
 export function findDocIdByHexId(hexId: string, docIdToTags: DocIdToTagsMap): string | null {
   for (const docId of Object.keys(docIdToTags)) {
-    if (docId.endsWith(hexId) || docId.endsWith(`/${hexId}`)) {
+    if (docId === hexId || docId.endsWith(`/${hexId}`)) {
       return docId;
     }
   }
@@ -176,12 +179,12 @@ export function getItemDocId(item: SidebarItem, docIdToTags?: DocIdToTagsMap): s
   if (item.type === 'category') {
     // For categories with links, extract the hex ID from href and find matching docId
     if (item.href && docIdToTags) {
-      const hexMatch = item.href.match(/\/([a-f0-9]{6})(?:\/)?$/i);
+      const hexMatch = item.href.match(/\/([a-z0-9]{6})(?:\/)?$/i);
       if (hexMatch) {
         const hexId = hexMatch[1];
         // Find the docId that ends with this hex ID
         for (const docId of Object.keys(docIdToTags)) {
-          if (docId.endsWith(hexId) || docId.endsWith(`/${hexId}`)) {
+          if (docId === hexId || docId.endsWith(`/${hexId}`)) {
             return docId;
           }
         }
