@@ -45,7 +45,7 @@ export default function ArchitectureTabs({
     const { backendUrl, expressBackendUrl, authProviders } = siteConfig.customFields as {
         backendUrl: string;
         expressBackendUrl: string;
-        authProviders: Record<string, 'btp' | 'github'>;
+        authProviders: Record<string, 'sap' | 'github'>;
     };
 
     // Determine the effective active index
@@ -135,7 +135,7 @@ export default function ArchitectureTabs({
     const isLoggedInWithRequiredProvider = requiredProvider ? users[requiredProvider] !== null : true;
     const needsAuth = requiredProvider && !isLoggedInWithRequiredProvider;
 
-    const handleLogin = (provider: 'btp' | 'github', destinationLink: string) => {
+    const handleLogin = (provider: 'sap' | 'github', destinationLink: string) => {
         const baseUrl = window.location.origin;
         const originUri = encodeURIComponent(baseUrl + destinationLink);
 
@@ -153,8 +153,8 @@ export default function ArchitectureTabs({
         }
     };
 
-    const getProviderDisplayName = (provider: 'btp' | 'github') => {
-        return provider === 'btp' ? 'SAP' : 'GitHub';
+    const getProviderDisplayName = (provider: 'sap' | 'github') => {
+        return provider === 'sap' ? 'SAP' : 'GitHub';
     };
 
     const handleTabChange = (newIndex: number, activateImmediately = false) => {
