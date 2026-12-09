@@ -36,7 +36,9 @@ unlisted: false
 contributors:
   - anujag24
   - seeobjectively
+  - guilherme-segantini
   - meena
+  - mponce
 last_update:
   author: guilherme-segantini
   date: 2026-12-04
@@ -50,55 +52,7 @@ The architecture combines real-time audio transport, a modular voice agent runti
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    subgraph EDGE["Real-Time Edge"]
-        CL["Voice Client<br/>Microphone and Speaker"]
-        MEDIA["Real-Time Media Layer<br/>WebRTC transport"]
-    end
-
-    subgraph AGENT["Voice Agent Runtime"]
-        direction TB
-        VAD["Voice Activity and<br/>Turn Detection"]
-        ORCH["Agent Orchestration<br/>context, LLM calls, tools"]
-        PLAY["Streaming and<br/>Playback Control"]
-    end
-
-    subgraph AICORE["SAP AI Core<br/>Target inference boundary"]
-        direction TB
-        STT["Speech-to-Text"]
-        LLM["LLM Inference<br/>via Generative AI Hub"]
-        TTS["Text-to-Speech"]
-    end
-
-    ISUITE["SAP Integration Suite<br/>A2A mediation<br/>security, traffic, QoS"]
-    JOULE["SAP Agent Delegation<br/>Joule and Autonomous Suite<br/>via SAP Agent Gateway"]
-    ES["Enterprise Access<br/>Authorized tools and APIs"]
-
-    EDGE ~~~ AGENT ~~~ AICORE
-
-    CL -- "audio in" --> MEDIA
-    MEDIA -- "audio stream" --> VAD
-    VAD -- "speech audio" --> STT
-    STT -- "transcript" --> ORCH
-    ORCH -- "prompt and tools" --> LLM
-    LLM -- "response or tool call" --> ORCH
-    ORCH -- "response text" --> TTS
-    TTS -- "synthesized audio" --> PLAY
-    PLAY -- "playback" --> MEDIA
-    MEDIA -- "audio out" --> CL
-    ORCH -- "authorized tool calls and results" --> ES
-    ORCH -. "A2A request and result" .-> ISUITE
-    ISUITE -. "mediated A2A" .-> JOULE
-    JOULE -. "business capability access" .-> ES
-
-    classDef sap fill:#EBF8FF,stroke:#0070F2,stroke-width:1px,color:#000,font-size:13px,font-family:72
-    classDef edge fill:#F5F6F7,stroke:#475E75,stroke-width:1px,color:#000,font-size:13px,font-family:72
-    classDef data fill:#66B2FF,stroke:#006EAF,stroke-width:1px,color:#000,font-size:13px,font-family:72
-    class CL,MEDIA edge
-    class VAD,ORCH,PLAY,STT,LLM,TTS,ISUITE,JOULE sap
-    class ES data
-```
+![drawio](drawio/cascading-voice-pipeline.drawio)
 
 ### Voice client and real-time media
 
@@ -196,24 +150,12 @@ Business operations use idempotency or reconciliation where supported. Reconnect
 Dedicated speech-to-text and text-to-speech models are planned for SAP AI Core. Speech-capable models that accept and produce audio directly are currently supported. Refer to SAP Road Map Explorer and the relevant service documentation for current availability.
 :::
 
-## Services and Components
+## Resources
 
 - [SAP AI Core](https://discovery-center.cloud.sap/serviceCatalog/1f756a52-8968-4ec4-92d0-f9bddf552ea3)
 - [SAP Generative AI Hub](https://help.sap.com/docs/ai-launchpad/sap-ai-launchpad/generative-ai-hub)
-- [SAP Agent Gateway](https://help.sap.com/docs/CROSS_DOMAIN_AGENTS/4d8be6737cf24797bf753cbcc6e2288f/c8fd0360422243ea91d017f880aca851.html)
-- [SAP Integration Suite](https://help.sap.com/docs/integration-suite)
 - [LiveKit](https://livekit.io/)
-- [NVIDIA Nemotron](https://developer.nvidia.com/nemotron)
-- [NVIDIA NIM](https://www.nvidia.com/en-us/ai/)
-
-## Resources
-
-- [SAP AI Core documentation](https://help.sap.com/docs/ai-core)
-- [SAP Generative AI Hub documentation](https://help.sap.com/docs/ai-launchpad/sap-ai-launchpad/generative-ai-hub)
-- [SAP Agent Gateway documentation](https://help.sap.com/docs/CROSS_DOMAIN_AGENTS/4d8be6737cf24797bf753cbcc6e2288f/c8fd0360422243ea91d017f880aca851.html)
 - [SAP Road Map Explorer](https://roadmaps.sap.com/)
-- [LiveKit](https://docs.livekit.io/)
-- [NVIDIA NIM](https://www.nvidia.com/en-us/ai/)
 
 ## Related Missions
 
