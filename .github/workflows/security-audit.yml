@@ -76,7 +76,7 @@ jobs:
               SCRIPT_VALUE=$(jq -r --arg h "$hook" '.scripts[$h]' package.json)
               echo "⚠️  ALERT: Found lifecycle script '$hook': $SCRIPT_VALUE"
 
-              if echo "$SCRIPT_VALUE" | grep -qE '(curl|wget|bash|\bsh\b|\bnc\b|/dev/tcp|eval|base64)'; then
+              if grep -qE '(curl|wget|bash|\bsh\b|\bnc\b|/dev/tcp|eval|base64)' <<< "$SCRIPT_VALUE"; then
                 echo "🚨 CRITICAL: Script '$hook' contains potentially dangerous commands!"
                 FOUND_ISSUES=1
               fi
@@ -84,7 +84,7 @@ jobs:
           done
 
           # Check for scripts that reference external shell files
-          if jq -r '.scripts | to_entries[] | .value' package.json | grep -qE '\.(sh|bash|ps1)'; then
+          if grep -qE '\.(sh|bash|ps1)' <<< "$(jq -r '.scripts | to_entries[] | .value' package.json)"; then
             echo "⚠️  WARNING: Some scripts reference shell script files. Please review them manually."
           fi
 
@@ -139,7 +139,7 @@ jobs:
 
           echo "✅ No suspicious patterns detected."
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "24"
       - name: Run and enforce npm audit
@@ -225,7 +225,7 @@ jobs:
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "24"
       - name: Run and enforce isolated npm audit
@@ -291,7 +291,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Lint workflows with actionlint
-        uses: reviewdog/action-actionlint@ae857e78c1b42b3d0a49637181b09d3d56d402b4 # v1.84.1
+        uses: reviewdog/action-actionlint@21b0d2b49e827194ccb5d015624c00b5a84c093b # v1.85.0
         with:
           reporter: github-check
           filter_mode: nofilter
@@ -339,7 +339,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "24"
       - name: Install isolated parser for policy tests
@@ -373,7 +373,7 @@ jobs:
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "24"
       - name: Validate proposed allowlist schema with trusted code
@@ -432,7 +432,7 @@ jobs:
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "24"
       - name: Resolve exact same-run audit artifact
