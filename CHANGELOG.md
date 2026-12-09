@@ -2,7 +2,7 @@
 
 ## 2026-12-09
 
-PR #155 (placeholder): Added RA0041 — Enterprise Voice Agents on SAP AI Core. New reference architecture covering the cascading voice pipeline (STT, LLM, TTS on SAP AI Core), A2A mediation via SAP Integration Suite, and design considerations for latency, security, and resilience. See [log/01-2026-12-09-ra0041-enterprise-voice-agents.md](log/01-2026-12-09-ra0041-enterprise-voice-agents.md).
+PR [#1586](https://github.com/SAP/architecture-center/pull/1586): Added RA0041 — Enterprise Voice Agents on SAP AI Core. New reference architecture covering the cascading voice pipeline (STT, LLM, TTS on SAP AI Core), A2A mediation via SAP Integration Suite, and design considerations for latency, security, and resilience. See [log/01-2026-12-09-ra0041-enterprise-voice-agents.md](log/01-2026-12-09-ra0041-enterprise-voice-agents.md).
 
 ## 2026-12-07
 

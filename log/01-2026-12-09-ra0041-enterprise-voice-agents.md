@@ -1,6 +1,6 @@
 # RA0041: Enterprise Voice Agents on SAP AI Core
 
-**PR:** #155 (placeholder — update after creation)
+**PR:** [#1586](https://github.com/SAP/architecture-center/pull/1586)
 **Branch:** newra/voice-agent
 **Date:** 2026-12-09
 **Author:** guilherme-segantini
