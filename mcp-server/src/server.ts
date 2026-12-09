@@ -11,6 +11,21 @@ const MAX_SEARCH_LIMIT = 50;
 const ARCHIVE_TAG = "archive";
 const DEMO_TAG = "demo";
 
+/** Public address of the Architecture Center site; override with SITE_URL. */
+const SITE_URL = (process.env.SITE_URL?.trim() || "https://architecture.learning.sap.com")
+    .replace(/\/+$/, "");
+
+/**
+ * The site serves documents under /docs (docusaurus.config.js: routeBasePath 'docs'),
+ * so a page with `slug: /ref-arch/abc123` lives at <site>/docs/ref-arch/abc123.
+ */
+const DOCS_ROUTE = "/docs";
+
+/** Link to the document's page on the Architecture Center site. */
+function pageUrl(document: ArchitectureDocument): string {
+    return `${SITE_URL}${DOCS_ROUTE}${document.slug ?? `/ref-arch/${document.id}`}`;
+}
+
 /**
  * Below this share of the query's (rarity-weighted) terms matched in titles, tags,
  * keywords, descriptions or headings, the best result is considered a weak match.
@@ -99,6 +114,8 @@ export function createServer(provider: ContentProvider): McpServer {
             description:
                 "Search SAP reference architectures. The documents are in English: always search " +
                 "with English terms, even if the user writes in another language. " +
+                "When you mention an architecture, use its title and link it with its `url`; " +
+                "never cite internal identifiers such as ids or folder names (e.g. RA0029). " +
                 "Base your answer only on the returned " +
                 "content; if you add general knowledge, label it clearly as not coming from the " +
                 "Architecture Center. Results are ranked by relevance " +
@@ -202,10 +219,10 @@ export function createServer(provider: ContentProvider): McpServer {
             ).length;
 
             // Sub-pages point back to the architecture they belong to.
-            const architectures = new Map<string, { id: string; title: string }>();
+            const architectures = new Map<string, { id: string; title: string; url: string }>();
             for (const doc of await provider.getAllDocuments()) {
                 if (isTopLevel(doc) && doc.architectureId) {
-                    architectures.set(doc.architectureId, { id: doc.id, title: doc.title });
+                    architectures.set(doc.architectureId, { id: doc.id, title: doc.title, url: pageUrl(doc) });
                 }
             }
 
@@ -218,13 +235,12 @@ export function createServer(provider: ContentProvider): McpServer {
                 return {
                     id: match.document.id,
                     title: match.document.title,
+                    url: pageUrl(match.document),
                     kind: topLevel ? "architecture" : "page",
                     ...(!topLevel && parent ? { partOf: parent } : {}),
                     description: match.document.description,
-                    slug: match.document.slug,
                     tags: match.document.tags,
                     archived: isArchived(match.document),
-                    architectureId: match.document.architectureId,
                     score: match.score,
                     matchedTerms: match.matchedTerms,
                     matchedFields: match.matchedFields,
@@ -341,13 +357,28 @@ export function createServer(provider: ContentProvider): McpServer {
 
             const archived = isArchived(document);
 
+            // Only what a reader needs: internal fields (file path, folder name, sort
+            // order, draft flag) are left out. The content comes last.
+            const all = await provider.getAllDocuments();
+            const parent = isTopLevel(document)
+                ? undefined
+                : all.find(doc => isTopLevel(doc) && doc.architectureId === document.architectureId);
+
             return {
                 content: [{
                     type: "text",
                     // The warning comes first so it is read before the content.
                     text: JSON.stringify({
                         ...(archived ? { archived: true, warning: ARCHIVED_WARNING } : {}),
-                        ...document
+                        id: document.id,
+                        title: document.title,
+                        url: pageUrl(document),
+                        kind: isTopLevel(document) ? "architecture" : "page",
+                        ...(parent ? { partOf: { id: parent.id, title: parent.title, url: pageUrl(parent) } } : {}),
+                        description: document.description,
+                        tags: document.tags,
+                        keywords: document.keywords,
+                        content: document.content
                     }, null, 2)
                 }]
             };

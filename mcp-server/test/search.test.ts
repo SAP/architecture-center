@@ -400,6 +400,47 @@ describe("MCP tools (through a real MCP client)", () => {
         assert.ok(explicit.results.every((r: { tags: string[] }) => r.tags.includes("demo")));
     });
 
+    it("search results link to the site and hide internal identifiers", async () => {
+        const body = JSON.parse(textOf(await client.callTool({
+            name: "search_architectures",
+            arguments: { query: "AWS", includeArchived: true, limit: 50 }
+        })));
+
+        assert.ok(body.results.length > 0);
+        for (const result of body.results) {
+            assert.match(result.url, /^https:\/\/architecture\.learning\.sap\.com\/docs\/ref-arch\/[^/]+$/);
+            for (const internal of ["architectureId", "slug", "filePath", "sidebarPosition"]) {
+                assert.equal(result[internal], undefined, `${internal} should not be exposed`);
+            }
+            if (result.partOf) {
+                assert.match(result.partOf.url, /^https:\/\//);
+                assert.ok(result.partOf.title);
+            }
+        }
+    });
+
+    it("get_architecture returns a reader-oriented document without internal fields", async () => {
+        const doc = JSON.parse(textOf(await client.callTool({
+            name: "get_architecture",
+            arguments: { id: "af1cc6" }
+        })));
+
+        assert.equal(doc.url, "https://architecture.learning.sap.com/docs/ref-arch/af1cc6");
+        assert.equal(doc.kind, "page");
+        assert.equal(doc.partOf?.id, DOC.hyperscalerBdc);
+        assert.ok(doc.content.length > 0);
+        for (const internal of ["architectureId", "slug", "filePath", "sidebarPosition", "draft", "parentId"]) {
+            assert.equal(doc[internal], undefined, `${internal} should not be exposed`);
+        }
+    });
+
+    it("tells models to cite titles and links, not internal identifiers", async () => {
+        const { tools } = await client.listTools();
+        const search = tools.find(tool => tool.name === "search_architectures");
+
+        assert.match(search?.description ?? "", /never cite internal identifiers/);
+    });
+
     it("search_architectures labels results as architecture or page, with sub-pages linked to their parent", async () => {
         const body = JSON.parse(textOf(await client.callTool({
             name: "search_architectures",
@@ -435,15 +476,17 @@ describe("MCP tools (through a real MCP client)", () => {
             assert.equal(result.archived, false);
         }
 
-        const parents = new Set(
-            all.results.map((r: { architectureId: string }) => r.architectureId)
+        // Each architecture is listed once, and none are missing compared to "all":
+        // every sub-page in "all" belongs to an architecture present in the overview.
+        const urls = architectures.results.map((r: { url: string }) => r.url);
+        assert.equal(new Set(urls).size, urls.length, "each architecture should be listed once");
+
+        const parentsInAll = new Set(
+            all.results.map((r: { kind: string; url: string; partOf?: { url: string } }) =>
+                r.kind === "architecture" ? r.url : r.partOf?.url
+            )
         );
-        assert.equal(
-            new Set(architectures.results.map((r: { architectureId: string }) => r.architectureId)).size,
-            architectures.results.length,
-            "each architecture should be listed once"
-        );
-        assert.ok(architectures.results.length <= parents.size);
+        assert.ok(architectures.results.length <= parentsInAll.size);
     });
 
     it("search_architectures is confident about a well-matched query", async () => {
