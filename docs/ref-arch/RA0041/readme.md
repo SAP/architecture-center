@@ -61,7 +61,7 @@ For enterprise architects, the architecture combines real-time audio transport f
 
 ### Voice agent runtime
 
-The runtime owns the conversation session and coordinates the cascading pipeline: speech-to-text, large language model reasoning with tool calls and text-to-speech. LiveKit Agents provides the implementation example for the runtime framework, with plugins connecting the pipeline to model services. A custom speech-inference plugin provides the integration point for the target SAP AI Core endpoints. The runtime selects language settings, applies supported enterprise-vocabulary controls and adapts streaming behavior to the selected model and endpoint.
+The runtime owns the conversation session and coordinates the cascading pipeline: speech-to-text, large language model reasoning with tool calls and text-to-speech. LiveKit Agents provides the implementation example for the runtime framework, with plugins connecting the pipeline to model services. The runtime selects language settings, applies supported enterprise-vocabulary controls and adapts streaming behavior to the selected model and endpoint.
 
 - **Voice Activity and Turn Detection:** Acoustic voice activity detection identifies speech and silence; semantic turn detection assesses whether the spoken thought is complete. Silero VAD and LiveKit turn detection provide implementation examples. These signals govern response timing and interruption handling, with separate controls for ending a user turn and yielding during playback.
 - **Conversation and Agent Orchestration:** The orchestration layer maintains conversation history, supplies instructions and tool definitions to the language model and incorporates returned business results into subsequent reasoning. The runtime holds only conversational and workflow logic, such as routing, input validation, confirmation state and response formatting. Authorized tools and agent delegation perform all business data access and state changes across explicit authorization boundaries.
@@ -69,12 +69,12 @@ The runtime owns the conversation session and coordinates the cascading pipeline
 
 ### Inference on SAP AI Core
 
-SAP AI Core forms the target inference boundary, with language model access through SAP Generative AI Hub and planned speech-to-text and text-to-speech model support. Conversation state, turn-taking and business orchestration remain in the voice agent runtime. Model-specific adapters isolate inference interfaces from conversation logic.
+SAP AI Core forms the target inference boundary. Language model access runs through SAP Generative AI Hub, and dedicated speech-to-text and text-to-speech models are planned as SAP-managed models on SAP AI Core, alongside other voice models. Conversation state, turn-taking and business orchestration remain in the voice agent runtime. Model-specific adapters isolate inference interfaces from conversation logic.
 
-- **Speech-to-Text:** Speech recognition converts incoming speech into transcripts for turn detection and reasoning. The adapter exposes partial and final transcripts where the selected endpoint supports streaming recognition. NVIDIA Nemotron ASR provides the speech-to-text implementation example.
-- **Language Model Inference:** SAP Generative AI Hub provides the target reasoning path for request interpretation, tool selection and response generation. The inference interface accepts the runtime's conversation context and tool schemas and returns generated text or tool-call requests.
+- **Speech-to-Text:** Speech recognition converts incoming speech into transcripts for turn detection and reasoning. The adapter streams audio over gRPC and exposes partial and final transcripts where the selected endpoint supports streaming recognition. NVIDIA Nemotron ASR is one example of the speech-to-text models planned for SAP AI Core.
+- **Language Model Inference:** SAP Generative AI Hub provides the target reasoning path for request interpretation, tool selection and response generation. The runtime accesses SAP Generative AI Hub through the SAP AI SDK, with streamed responses and tool calls. The inference interface accepts the runtime's conversation context and tool schemas and returns generated text or tool-call requests.
 - **Inference Orchestration:** Where the use case requires chaining multiple model calls, this reference architecture recommends SAP Generative AI Hub orchestration. The orchestration layer composes prompt instructions, user input and grounding context into each model request and applies centralized templating, grounding, data masking and I/O filtering as governance at the inference boundary.
-- **Text-to-Speech:** Speech synthesis converts response text into audio for playback. The adapter submits incremental text or sentence-sized segments and returns audio as the selected endpoint makes it available. NVIDIA Magpie TTS Multilingual provides the text-to-speech implementation example.
+- **Text-to-Speech:** Speech synthesis converts response text into audio for playback. The adapter streams incremental text or sentence-sized segments over gRPC and returns audio as the selected endpoint makes it available. NVIDIA Magpie TTS Multilingual is one example of the text-to-speech models planned for SAP AI Core.
 
 ### Business integration and execution
 
@@ -106,13 +106,13 @@ Delivery semantics depend on the integration path rather than the A2A protocol. 
 
 ### Managed inference on SAP AI Core
 
-Voice streams carry tone, pace and stress patterns with potential biometric significance. Applicable privacy obligations depend on jurisdiction and the use of voice data for identification. Tenant-hosted speech inference places audio processing on controlled compute; residency and isolation requirements apply to each service in the deployment.
+Voice streams carry tone, pace and stress patterns with potential biometric significance. Applicable privacy obligations depend on jurisdiction and the use of voice data for identification. SAP-managed speech inference on SAP AI Core keeps audio processing within the SAP AI Core boundary; residency and isolation requirements apply to each service in the deployment.
 
 A shared inference layer centralizes vocabulary configurations, pronunciation dictionaries and fine-tuned weights for reuse across agents. Serving stacks with cross-session key-value cache reuse reduce repeated computation for common language model prompts and context prefixes.
 
 ### Cascade and speech-to-speech
 
-The cascade provides separate intervention points for recognition, reasoning and synthesis, supporting stage-level evaluation and terminology controls. An integrated speech-to-speech model combines audio understanding and response generation, shortening the processing path while reducing stage-level control. Selection depends on tool integration, interruption behavior, terminology control and the evidence available for evaluating business outcomes. Selection also depends on whether the model's context window accommodates long conversations and verbose tool results from procurement or ERP systems.
+The cascade provides separate intervention points for recognition, reasoning and synthesis, supporting stage-level evaluation and terminology controls. An integrated speech-to-speech model combines audio understanding and response generation, shortening the processing path while reducing stage-level control. Speech-to-speech models on SAP AI Core, such as gpt-realtime, run over a persistent WebSocket session that carries audio in both directions. Selection depends on tool integration, interruption behavior, terminology control and the evidence available for evaluating business outcomes. Selection also depends on whether the model's context window accommodates long conversations and verbose tool results from procurement or ERP systems.
 
 Custom vocabulary addresses transaction codes, abbreviations and industry terminology. Domain-specific test sets include SAP terms such as SE38, ATC and BAPI, which general-purpose models often transcribe incorrectly. Recognition errors affect downstream reasoning, while pronunciation errors affect spoken comprehension.
 
@@ -147,7 +147,7 @@ Provider timeouts, bounded retries and fallback policies constrain dependency fa
 Business operations use idempotency or reconciliation where supported. Reconnection restores session context and checks action status before repeating a request. Channel rollout validates microphone permissions, audio routing, interrupted sessions and a text alternative.
 
 :::info Disclaimer
-Dedicated speech-to-text and text-to-speech models are planned for SAP AI Core. Speech-capable models that accept and produce audio directly are currently supported. Refer to SAP Road Map Explorer and the relevant service documentation for current availability.
+Dedicated speech-to-text and text-to-speech models, including the examples named in this reference architecture, are planned as SAP-managed models on SAP AI Core. Speech-capable models that accept and produce audio directly are currently supported. Refer to SAP Road Map Explorer and the relevant service documentation for current availability.
 :::
 
 ## Resources
