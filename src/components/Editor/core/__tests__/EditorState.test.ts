@@ -35,8 +35,17 @@ describe('deserializeState', () => {
         const json = stateJson({ a: 'Hello /head', b: 'Go /body ', c: 'Fine ' });
 
         expect(textOf(json, 'a')).toBe('Hello');
-        expect(textOf(json, 'b')).toBe('Go');
+        expect(textOf(json, 'b')).toBe('Go '); // trailing space was on the original edge, so it is content and kept
         expect(textOf(json, 'c')).toBe('Fine ');
+    });
+
+    it('keeps edge spaces on text that also needed cleaning', () => {
+        // A node can carry both corruption and a content space that joins it to a
+        // neighbour. Cleaning must drop only the artifact, not the edge space.
+        const json = stateJson({ a: 'foo', b: ' and /body text', c: 'trailing /head ' });
+
+        expect(textOf(json, 'b')).toBe(' and text');
+        expect(textOf(json, 'c')).toBe('trailing ');
     });
 
     it('loads an empty state', () => {
