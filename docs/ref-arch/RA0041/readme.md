@@ -26,7 +26,6 @@ tags:
   - ref-arch
   - genai
   - agents
-  - nvidia
 hide_table_of_contents: false
 hide_title: false
 toc_min_heading_level: 2
@@ -41,14 +40,14 @@ contributors:
   - mponce
 last_update:
   author: guilherme-segantini
-  date: 2026-12-04
+  date: 2026-12-10
 ---
 
 # Enterprise Voice Agents on SAP AI Core
 
 Enterprise voice agents connect spoken requests to business capabilities under variable network conditions, specialized terminology and enterprise security requirements. Production conversations require coordinated audio transport, speech recognition, reasoning and speech synthesis, with explicit controls for turn-taking and authorized business execution. Response latency, recognition accuracy and operation status determine the reliability of the interaction.
 
-The architecture combines real-time audio transport, a modular voice agent runtime and a target inference boundary on SAP AI Core. Authorized tools and optional agent delegation connect the conversation to enterprise systems.
+For enterprise architects, the architecture combines real-time audio transport from a WebRTC-capable client, a modular voice agent runtime and a target inference boundary on SAP AI Core. Authorized tools and optional agent delegation connect the conversation to enterprise systems. SIP and PSTN telephony, contact-center and IVR integration, and a complete runtime blueprint for native speech-to-speech models remain outside the scope.
 
 ## Architecture
 
@@ -58,6 +57,7 @@ The architecture combines real-time audio transport, a modular voice agent runti
 
 - **Voice Client:** The client captures microphone input, publishes an audio stream and plays the returned speech as audio becomes available. Transcript display, visual confirmation and a text alternative support verification of consequential actions and continuity when speech is unsuitable.
 - **Real-Time Media Layer:** WebRTC carries bidirectional audio between the client and voice agent runtime, with media handling for jitter and packet loss. The implementation example uses LiveKit for this transport layer. Media-session handling remains separate from conversation state and business execution.
+- **Data and Control Channel:** WebRTC data channels in the media session carry transcripts synchronized with playback, text-mode turns, confirmation prompts and approvals between the client and voice agent runtime. Session attributes carry control settings, which take effect on the next user turn.
 
 ### Voice agent runtime
 
@@ -84,12 +84,12 @@ SAP AI Core forms the target inference boundary, with language model access thro
 
 ## Flow
 
-1. **Audio Capture:** An authenticated client publishes microphone audio over WebRTC through the media layer to the voice agent runtime.
-2. **Speech Recognition:** The speech-to-text adapter forwards incoming audio to the recognition endpoint. Partial and final transcripts feed conversation processing where supported by the endpoint.
+1. **Session Setup and Capture:** An authenticated client publishes microphone audio over WebRTC through the media layer to the voice agent runtime and opens data channels in the same session for transcripts, text input and confirmations.
+2. **Speech Recognition:** The speech-to-text adapter forwards incoming audio to the recognition endpoint. Partial and final transcripts feed conversation processing and live display on the client where supported by the endpoint.
 3. **Turn Completion:** Acoustic speech and silence signals combine with semantic turn detection to determine when the runtime starts responding.
-4. **Request Interpretation:** The orchestration layer sends the transcript, relevant conversation history and tool definitions to language model inference. The model returns a clarification, response text or a tool-call request.
-5. **Business Execution:** The runtime executes local business logic, invokes an authorized tool or delegates to an SAP agent through SAP Integration Suite and the SAP Agent Gateway. Business results return to the orchestration layer for further reasoning.
-6. **Speech Synthesis and Playback:** Response text grounded in the business result passes to the text-to-speech adapter incrementally or in sentence-sized segments. Returned audio streams through the media layer to the client before the full response completes where supported.
+4. **Request Interpretation:** The orchestration layer sends the transcript or text-mode input, relevant conversation history and tool definitions to language model inference. The model returns a clarification, response text or a tool-call request.
+5. **Business Execution:** The runtime executes local business logic, invokes an authorized tool or delegates to an SAP agent through SAP Integration Suite and the SAP Agent Gateway, with business results returning to the orchestration layer. Consequential actions proceed only after client approval of a confirmation prompt over the data channel.
+6. **Speech Synthesis and Playback:** Response text grounded in the business result passes to the text-to-speech adapter incrementally or in sentence-sized segments. Returned audio streams through the media layer to the client before the full response completes where supported, and text-mode responses return over the data channel.
 7. **Session Continuity:** The runtime updates conversation context, delivered-response history and action status for the next turn. After reconnection, it checks completed operations before retrying a request.
 
 ## Design Considerations
@@ -132,7 +132,7 @@ The session binds client identity to a scoped business authorization context. To
 
 End-to-end residency depends on the media layer, runtime, speech models and delegated services. Each component's processing location and data-handling contract form part of the deployment boundary.
 
-Spoken instructions and tool-returned content remain untrusted inputs. Allowlisted operations, argument validation and explicit approval protect consequential actions. Sensitive information is excluded from routine telemetry, and evaluation datasets follow the same data-handling controls as production conversations.
+Spoken instructions and tool-returned content remain untrusted inputs. Allowlisted operations, argument validation and explicit approval protect consequential actions. Sensitive information is excluded from routine telemetry, and evaluation datasets follow the same data-handling controls as production conversations. Approvals received over the data channel bind to the session identity and the specific pending action, and the runtime validates them before execution.
 
 ### Evaluation and observability
 
