@@ -449,11 +449,22 @@ function cleanCorruptedText(text: string): string {
     }
   }
 
-  if (wasCorrupted) {
-    console.warn('[EditorState] Cleaned corrupted text:', { original: text, cleaned });
+  if (!wasCorrupted) {
+    // Leading and trailing spaces are content: a sentence with a bold word or a
+    // link is stored as several text nodes ("Use the ", "SAP BTP", " cockpit").
+    return text;
   }
 
-  return cleaned.trim();
+  // Removing an artifact can leave stray whitespace where it was cut out, but the
+  // original leading/trailing spaces are content: a sentence split across formatted
+  // text nodes relies on them ("Use the " + "SAP BTP" + " cockpit"). Trim only the
+  // interior residue, then restore the edge whitespace the original text had.
+  const leadingSpace = text.match(/^\s*/)?.[0] ?? '';
+  const trailingSpace = text.match(/\s*$/)?.[0] ?? '';
+  const core = cleaned.trim();
+  cleaned = core === '' ? leadingSpace : leadingSpace + core + trailingSpace;
+  console.warn('[EditorState] Cleaned corrupted text:', { original: text, cleaned });
+  return cleaned;
 }
 
 export function deserializeState(json: string): EditorState | null {
