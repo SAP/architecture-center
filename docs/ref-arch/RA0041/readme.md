@@ -47,7 +47,7 @@ last_update:
 
 Enterprise voice agents connect spoken requests to business capabilities under variable network conditions, specialized terminology and enterprise security requirements. Production conversations require coordinated audio transport, speech recognition, reasoning and speech synthesis, with explicit controls for turn-taking and authorized business execution. Response latency, recognition accuracy and operation status determine the reliability of the interaction.
 
-For enterprise architects, the architecture combines real-time audio transport from a WebRTC-capable client, a modular voice agent runtime and a target inference boundary on SAP AI Core. Authorized tools and optional agent delegation connect the conversation to enterprise systems. SIP and PSTN telephony, contact-center and IVR integration, and a complete runtime blueprint for native speech-to-speech models remain outside the scope.
+For enterprise architects, the architecture combines real-time audio transport from a WebRTC-capable client, a modular voice agent runtime and a target inference boundary on SAP AI Core. Authorized tools connect the conversation to enterprise systems. SIP and PSTN telephony, contact-center and IVR integration, and a complete runtime blueprint for native speech-to-speech models remain outside the scope.
 
 ## Architecture
 
@@ -64,7 +64,7 @@ For enterprise architects, the architecture combines real-time audio transport f
 The runtime owns the conversation session and coordinates the cascading pipeline: speech-to-text, large language model reasoning with tool calls and text-to-speech. LiveKit Agents provides the implementation example for the runtime framework, with plugins connecting the pipeline to model services. The runtime selects language settings, applies supported enterprise-vocabulary controls and adapts streaming behavior to the selected model and endpoint.
 
 - **Voice Activity and Turn Detection:** Acoustic voice activity detection identifies speech and silence; semantic turn detection assesses whether the spoken thought is complete. Silero VAD and LiveKit turn detection provide implementation examples. These signals govern response timing and interruption handling, with separate controls for ending a user turn and yielding during playback.
-- **Conversation and Agent Voice Orchestration:** The runtime maintains conversation history, assembles instructions, relevant history and tool definitions into each language model request and incorporates returned business results into subsequent reasoning. Templating and governance of the request apply at the inference boundary. The runtime holds only conversational and workflow logic, such as routing, input validation, confirmation state and response formatting. Authorized tools and agent delegation perform all business data access and state changes across explicit authorization boundaries.
+- **Conversation and Agent Voice Orchestration:** The runtime maintains conversation history, assembles instructions, relevant history and tool definitions into each language model request and incorporates returned business results into subsequent reasoning. Templating and governance of the request apply at the inference boundary. The runtime holds only conversational and workflow logic, such as routing, input validation, confirmation state and response formatting. Authorized tools perform all business data access and state changes across explicit authorization boundaries.
 - **Streaming and Playback Control:** Model adapters exchange audio, transcripts, response text and synthesized audio with the corresponding pipeline stages. The runtime schedules playback and handles interruptions, keeping conversation history aligned with the response actually delivered. Cancellation of generation or playback remains separate from cancellation of a business operation.
 
 ### Inference on SAP AI Core
@@ -76,20 +76,18 @@ SAP AI Core forms the target inference boundary. Language model access runs thro
 - **Inference Orchestration:** Every language model request passes through SAP Generative AI Hub orchestration, which forms the single governance point at the inference boundary. Generative AI Hub orchestration applies centralized templating and grounding to the runtime's request, masks and filters input before the model call and filters output as the response streams back.
 - **Text-to-Speech:** Speech synthesis converts response text into audio for playback. The adapter streams incremental text or sentence-sized segments over gRPC and returns audio as the selected endpoint makes it available. NVIDIA Magpie TTS Multilingual is one example of the text-to-speech models planned for SAP AI Core.
 
-### Business integration and execution
+### Business execution
 
-- **A2A Mediation:** SAP Integration Suite positions in front of the SAP Agent Gateway to mediate agent-to-agent interactions across organizational and platform boundaries. It applies centralized security policy, traffic management, protocol and payload mediation, and observability on the A2A path. Delivery and recovery guarantees depend on the adapters and protocols in use rather than the A2A protocol alone.
-- **SAP Agent Delegation:** Optional delegation through SAP Agent Gateway reuses available SAP agents in Joule and the Autonomous Suite with predefined business logic and SAP system integrations. The delegation boundary defines identity propagation, relevant context, request routing and result handling. The delegated agent handles its business capability and returns the result to the voice runtime.
-- **Enterprise Access:** Authorized tools and APIs expose business capabilities with explicit input schemas, argument validation and execution-time access checks. Direct execution and delegated execution have one owner per request, with confirmation policies for consequential actions. The execution layer records business results and operation status for subsequent turns and recovery.
+- **Enterprise Access:** Authorized tools and APIs expose business capabilities with explicit input schemas, argument validation and execution-time access checks, with confirmation policies for consequential actions. The execution layer records business results and operation status for subsequent turns and recovery.
 
 ## Flow
 
 1. **Session Setup and Capture:** An authenticated client publishes microphone audio over WebRTC through the media layer to the voice agent runtime and opens data channels in the same session for transcripts, text input and confirmations.
 2. **Speech Recognition:** The speech-to-text adapter forwards incoming audio to the recognition endpoint. Partial and final transcripts feed conversation processing and live display on the client where supported by the endpoint.
 3. **Turn Completion:** Acoustic speech and silence signals combine with semantic turn detection to determine when the runtime starts responding.
-4. **Request Interpretation:** The runtime sends the transcript or text-mode input, relevant conversation history and tool definitions to Generative AI Hub orchestration. Orchestration applies templating, data masking and input filtering, calls the language model and filters the output before returning a clarification, response text or a tool-call request.
-5. **Business Execution:** The runtime invokes an authorized tool or delegates to an SAP agent through SAP Integration Suite and the SAP Agent Gateway, with business results returning to the runtime. Consequential actions proceed only after client approval of a confirmation prompt over the data channel.
-6. **Speech Synthesis and Playback:** Response text grounded in the business result passes to the text-to-speech adapter incrementally or in sentence-sized segments. Returned audio streams through the media layer to the client before the full response completes where supported, and text-mode responses return over the data channel.
+4. **Request Interpretation:** The runtime sends the transcript or text-mode input, relevant conversation history and tool definitions to Generative AI Hub orchestration. Orchestration applies templating, data masking and input filtering, calls the language model and filters the output before returning a clarification, response text or a tool-call request. Clarifications and response text proceed to speech synthesis in step 6, and tool-call requests proceed to business execution in step 5. Model timeouts and errors follow the timeout and fallback policy, with a recovery response in place of silence.
+5. **Business Execution:** For consequential actions, the runtime holds the pending action and sends a confirmation prompt over the data channel, bound to the session identity and that specific action. A rejection returns to step 4 without execution. After approval, or directly for non-consequential actions, the runtime invokes the authorized tool. Business results, timeouts and failures return to step 4 as operation status, where the model generates a response or requests a further tool call.
+6. **Speech Synthesis and Playback:** Response text grounded in any business results passes to the text-to-speech adapter incrementally or in sentence-sized segments. Returned audio streams through the media layer to the client before the full response completes where supported, and text-mode responses return over the data channel. When the user speaks during playback, the runtime stops generation and playback and trims conversation history to the response actually delivered. An in-flight business operation continues independently, and its status is reported on the next turn.
 7. **Session Continuity:** The runtime updates conversation context, delivered-response history and action status for the next turn. After reconnection, it checks completed operations before retrying a request.
 
 ## Design Considerations
@@ -97,12 +95,6 @@ SAP AI Core forms the target inference boundary. Language model access runs thro
 ### Agent and conversation design
 
 A voice persona defines response length, tone and clarification behavior. Specialized agents divide business capabilities along explicit responsibility boundaries, with handoffs transferring relevant context, authorization scope and pending-action status. Turn-taking policies account for silence, incomplete phrases and interruptions.
-
-### A2A connectivity and mediation
-
-Hybrid landscapes connect the voice agent to SAP and non-SAP agentic platforms over agent-to-agent interaction. SAP Integration Suite positions in front of the SAP Agent Gateway to address cross-cutting concerns on this path: authentication, authorization, rate limiting and quotas enforced centrally, with load balancing, routing and payload mediation for interoperability across heterogeneous platforms.
-
-Delivery semantics depend on the integration path rather than the A2A protocol. Persistence, retry, acknowledgment, duplicate handling and ordering follow the adapters and protocols actually used, and exactly-once business processing requires appropriate receiver behavior. Event-driven messaging decouples inter-agent interactions, with the delivery and recovery guarantees of the chosen broker and adapters specified and tested. Monitoring and reporting across this layer provide visibility into agent usage, performance trends and inter-agent traffic for compliance and operational governance.
 
 ### Managed inference on SAP AI Core
 
@@ -130,7 +122,7 @@ Streaming text into speech synthesis and starting playback before generation com
 
 The session binds client identity to a scoped business authorization context. Tools enforce access at execution time, independently of model-generated arguments. Audio, transcripts, conversation state and telemetry have explicit retention and access policies.
 
-End-to-end residency depends on the media layer, runtime, speech models and delegated services. Each component's processing location and data-handling contract form part of the deployment boundary.
+End-to-end residency depends on the media layer, runtime, speech models and enterprise services. Each component's processing location and data-handling contract form part of the deployment boundary.
 
 Spoken instructions and tool-returned content remain untrusted inputs. Allowlisted operations, argument validation and explicit approval protect consequential actions. Sensitive information is excluded from routine telemetry, and evaluation datasets follow the same data-handling controls as production conversations. Approvals received over the data channel bind to the session identity and the specific pending action, and the runtime validates them before execution.
 
@@ -156,8 +148,3 @@ Dedicated speech-to-text and text-to-speech models, including the examples named
 - [SAP Generative AI Hub](https://help.sap.com/docs/ai-launchpad/sap-ai-launchpad/generative-ai-hub)
 - [LiveKit](https://livekit.io/)
 - [SAP Road Map Explorer](https://roadmaps.sap.com/)
-
-## Related Missions
-
-- [Integrating Joule Agents into Your Ecosystem (Inbound A2A)](https://architecture.learning.sap.com/docs/ref-arch/fe0d1d)
-- [A2A and MCP for AI Agent Interoperability at SAP](https://architecture.learning.sap.com/docs/ref-arch/76ec36)
