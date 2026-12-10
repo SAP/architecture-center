@@ -338,6 +338,27 @@ export function createTableCellNode(children: string[] = [], isHeader: boolean =
   };
 }
 
+// Copies a node and all its descendants under new keys, adds the copies to
+// state.nodeMap and returns the key of the copy. The copy shares no objects
+// with the original, so editing one does not change the other.
+export function cloneNodeTree(state: EditorState, key: string, parentKey: string | null): string | null {
+  const node = getNode(state, key);
+  if (!node) return null;
+
+  const newKey = generateKey();
+  if (isTextNode(node)) {
+    state.nodeMap.set(newKey, { ...node, key: newKey, parent: parentKey, format: { ...node.format } });
+  } else if (isElementNode(node)) {
+    const children = node.children
+      .map(childKey => cloneNodeTree(state, childKey, newKey))
+      .filter((childKey): childKey is string => childKey !== null);
+    state.nodeMap.set(newKey, { ...node, key: newKey, parent: parentKey, children } as EditorNode);
+  } else {
+    state.nodeMap.set(newKey, { ...node, key: newKey, parent: parentKey });
+  }
+  return newKey;
+}
+
 // State mutation helpers (return new state)
 export function insertNode(
   state: EditorState,
