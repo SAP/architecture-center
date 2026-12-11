@@ -20,18 +20,21 @@ const PageTabs: React.FC<PageTabsProps> = ({ onAddNew }) => {
     const toggleRa = () => { _raExpanded = !raExpanded; setRaExpanded(!raExpanded); };
     const toggleArticle = () => { _articleExpanded = !articleExpanded; setArticleExpanded(!articleExpanded); };
 
-    // Expand the section of the active document on load; never auto-collapse the other
+    // Expand the section of the active document on load; never auto-collapse the other.
+    // Depend on the active doc's id and type only — not the whole `documents` array,
+    // which changes on every editor keystroke and would re-expand a section the user
+    // just collapsed.
+    const activeDoc = documents.find((d) => d.id === activeDocumentId);
     useEffect(() => {
-        if (!activeDocumentId) return;
-        const activeDoc = documents.find((d) => d.id === activeDocumentId);
-        if (activeDoc?.isArticle) {
+        if (!activeDocumentId || !activeDoc) return;
+        if (activeDoc.isArticle) {
             _articleExpanded = true;
             setArticleExpanded(true);
         } else {
             _raExpanded = true;
             setRaExpanded(true);
         }
-    }, [activeDocumentId, documents]);
+    }, [activeDocumentId, activeDoc?.isArticle]);
 
     const renderDocumentTree = (doc: Document) => {
         const children = documents.filter((child) => child.parentId === doc.id);
