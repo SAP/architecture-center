@@ -449,11 +449,15 @@ function cleanCorruptedText(text: string): string {
     }
   }
 
-  if (wasCorrupted) {
-    console.warn('[EditorState] Cleaned corrupted text:', { original: text, cleaned });
+  if (!wasCorrupted) {
+    // Leading and trailing spaces are content: a sentence with a bold word or a
+    // link is stored as several text nodes ("Use the ", "SAP BTP", " cockpit").
+    return text;
   }
 
-  return cleaned.trim();
+  cleaned = cleaned.trim();
+  console.warn('[EditorState] Cleaned corrupted text:', { original: text, cleaned });
+  return cleaned;
 }
 
 export function deserializeState(json: string): EditorState | null {
