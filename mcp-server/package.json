@@ -1,29 +1,48 @@
 {
-  "name": "mcp-server",
-  "version": "1.0.0",
-  "description": "",
+  "name": "sap-architecture-center-mcp",
+  "version": "0.1.0",
+  "description": "Local MCP server (Streamable HTTP) that lets AI assistants search and read SAP Architecture Center reference architectures",
   "main": "dist/http.js",
+  "bin": {
+    "sap-architecture-center-mcp": "./dist/http.js"
+  },
+  "files": [
+    "dist",
+    "content",
+    "README.md"
+  ],
   "scripts": {
     "dev": "tsx watch src/http.ts",
     "build": "tsc",
     "start": "node dist/http.js",
     "test": "node --import tsx --test test/*.test.ts",
-    "eval": "tsx test/eval.ts"
+    "eval": "tsx test/eval.ts",
+    "prepack": "npm run build && npm run copy-content",
+    "copy-content": "node scripts/copy-content.mjs"
   },
-  "keywords": [],
+  "keywords": [
+    "mcp",
+    "sap",
+    "architecture-center",
+    "streamable-http"
+  ],
   "author": "",
-  "license": "ISC",
+  "license": "Apache-2.0",
   "type": "module",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
     "express": "^5.3.0",
     "gray-matter": "^4.0.3",
-    "zod": "^3.25.76"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.11",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=18"
   }
 }

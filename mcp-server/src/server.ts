@@ -1,12 +1,20 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { fileURLToPath } from "node:url";
+import { resolveContentPath } from "./content-path.js";
 import { MarkdownProvider } from "./markdown-provider.js";
 import type { ContentProvider } from "./content-provider.js";
 import type { ArchitectureDocument, SearchResult } from "./types.js";
 
 const DEFAULT_SEARCH_LIMIT = 10;
 const MAX_SEARCH_LIMIT = 50;
+
+// Upper bounds on tool arguments, far above real use (longest tag: 17 characters,
+// at most 7 tags per document, ids under 10 characters). They keep a hostile or
+// buggy client from making the server validate or echo back huge inputs.
+const MAX_QUERY_LENGTH = 500;
+const MAX_TAGS = 20;
+const MAX_TAG_LENGTH = 50;
+const MAX_ID_LENGTH = 100;
 
 const ARCHIVE_TAG = "archive";
 const DEMO_TAG = "demo";
@@ -86,12 +94,13 @@ function tagCounts(documents: ArchitectureDocument[]): { tag: string; documents:
  *
  * DOCS_CACHE_TTL_SECONDS controls how long the index is reused (default 300);
  * set it to 0 to re-read the docs on every call while editing them.
+ *
+ * @param docsPath  Directory of documents; see resolveContentPath() for how the
+ *                  default is chosen (DOCS_PATH, repository docs, bundled snapshot).
  */
-export function createDefaultProvider(): ContentProvider {
-    const docsPath = fileURLToPath(
-        new URL("../../docs/ref-arch/", import.meta.url)
-    );
-
+export function createDefaultProvider(
+    docsPath: string = resolveContentPath().path
+): ContentProvider {
     const ttlSeconds = Number(process.env.DOCS_CACHE_TTL_SECONDS ?? 300);
 
     return new MarkdownProvider(
@@ -144,8 +153,8 @@ export function createServer(provider: ContentProvider): McpServer {
                 "response, call again with that `offset` to get the following results. " +
                 "Use get_architecture with a result's id to read the full document.",
             inputSchema: {
-                query: z.string().min(1).describe("Architecture search query, in English"),
-                tags: z.array(z.string().min(1)).optional()
+                query: z.string().min(1).max(MAX_QUERY_LENGTH).describe("Architecture search query, in English"),
+                tags: z.array(z.string().min(1).max(MAX_TAG_LENGTH)).max(MAX_TAGS).optional()
                     .describe("Only return architectures that have all of these tags (case-insensitive). Use list_tags to see valid tags."),
                 includeArchived: z.boolean().optional()
                     .describe("Also return archived (retired/obsolete, unsupported) architectures. Default false."),
@@ -335,7 +344,7 @@ export function createServer(provider: ContentProvider): McpServer {
                 "and a `warning`: archived content is retired or obsolete and must not be presented " +
                 "as current guidance.",
             inputSchema: {
-                id: z.string().min(1).describe("Architecture document ID")
+                id: z.string().min(1).max(MAX_ID_LENGTH).describe("Architecture document ID")
             },
             annotations: {
                 readOnlyHint: true

@@ -1,55 +1,51 @@
-import express from "express";
-import { StreamableHTTPServerTransport } from
-    "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { createDefaultProvider, createServer } from "./server.js";
+#!/usr/bin/env node
+
+import { createApp } from "./app.js";
 import { loadConfig, type Config } from "./config.js";
+import { resolveContentPath, type ResolvedContent } from "./content-path.js";
+import { createDefaultProvider } from "./server.js";
 
-const app = express();
-
-app.use(express.json());
-
-// One provider for the whole process, so the parsed docs index is built once
-// and reused by every request (each request still gets its own McpServer).
-const provider = createDefaultProvider();
-
-// Warm the index so the first tool call isn't the slow one.
-provider.getAllDocuments()
-    .then(docs => console.log(`Indexed ${docs.length} documents`))
-    .catch(error => console.error("Failed to index documents:", error));
-
-app.post("/mcp", async (req, res) => {
-
-    const server = createServer(provider);
-
-    const transport = new StreamableHTTPServerTransport({
-        sessionIdGenerator: undefined
-    });
-
-    res.on("close", () => {
-        void transport.close();
-        void server.close();
-    });
-
-    await server.connect(transport);
-
-    await transport.handleRequest(req, res, req.body);
-});
-
-app.get("/mcp", (req, res) => {
-    res.status(405).send("Method Not Allowed");
-});
-
-app.delete("/mcp", (req, res) => {
-    res.status(405).send("Method Not Allowed");
-});
+function fail(message: string): never {
+    console.error(message);
+    process.exit(1);
+}
 
 let config: Config;
 try {
     config = loadConfig();
 } catch (error) {
-    console.error(error instanceof Error ? error.message : error);
-    process.exit(1);
+    fail(error instanceof Error ? error.message : String(error));
 }
+
+let content: ResolvedContent;
+try {
+    content = resolveContentPath();
+} catch (error) {
+    fail(`Cannot start: ${error instanceof Error ? error.message : String(error)}`);
+}
+
+console.log(`Content source: ${content.source} (${content.path})`);
+
+// One provider for the whole process, so the parsed docs index is built once.
+const provider = createDefaultProvider(content.path);
+
+// Index before listening: a server that cannot serve any document must not look healthy.
+try {
+    const docs = await provider.getAllDocuments();
+
+    if (docs.length === 0) {
+        fail(
+            `Cannot start: no architecture documents found in ${content.path}. ` +
+            "Expected Markdown files with `id` and `title` front matter."
+        );
+    }
+
+    console.log(`Indexed ${docs.length} documents`);
+} catch (error) {
+    fail(`Cannot start: failed to index ${content.path}: ${error instanceof Error ? error.message : error}`);
+}
+
+const app = createApp(provider, config);
 
 if (config.networkAccessible) {
     console.warn(

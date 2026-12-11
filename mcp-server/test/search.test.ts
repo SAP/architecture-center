@@ -21,7 +21,7 @@ import { createServer } from "../src/server.js";
 
 const docsPath = fileURLToPath(new URL("../../docs/ref-arch/", import.meta.url));
 
-// Document IDs are stable (see CLAUDE.md); file paths can move, so assert on IDs.
+// Document IDs are stable; file paths can move, so assert on IDs.
 const DOC = {
     awsDataIntegration: "af1cc6",    // RA0004/1-aws-data-integration
     eventDrivenArchitecture: "59c1f6", // RA0001/1-event-driven-arch
