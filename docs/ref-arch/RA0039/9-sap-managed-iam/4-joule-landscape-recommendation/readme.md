@@ -42,10 +42,36 @@ contributors:
 discussion: 
 last_update:
   author: fabianleh
-  date: 2026-11-17
+  date: 2026-12-11
 ---
 
 Setting up Joule Work in an existing SAP landscape requires an integration into SAP Cloud Identity Services. Joule and SAP Cloud Identity Services are provided by default in two stages (Test and Production), while other SAP systems in a typical landscape may exist in more than 2 stages, such as Sandbox, Development, Test, Pre-Prod and Production. Identities in such landscapes with more than 2 stages could be treated as productive also on non-productive systems. For example, a developer on a development system is a productive developer. To support such scenarios, as well as a strict SaaS approach (separated stages), SAP is providing two different architectural diagrams for landscape recommendations - one for a staged landscape (SaaS) and one for a consolidated landscape.
+
+# Joule - SAP Business AI Platform Architecture Design Rules — Quick Reference
+ 
+## Cardinalities
+ 
+The following table outlines the cardinalities to be considered between the different components.
+SCI = SAP Cloud Identity Services
+CC = Core Components (shared services instance for Joule)
+BAIP = SAP Business AI Platform
+App: SAP Application
+ 
+| Relationship | Cardinality | Rule                                           |
+| ------------ | ----------- | ---------------------------------------------- |
+| SCI ↔ CC     | 1:1         | Bidirectional, cannot be shared                |
+| BAIP : SCI   | n:1         | Multiple BAIPs can share one SCI (central SCI) |
+| App : BAIP   | n:1         | Multiple apps per BAIP, all same central SCI   |
+ 
+Note: There can only be one productive SAP Business AI Platform instance connected to a productive instance of SCI at a time.
+ 
+---
+ 
+## Core Rules
+
+:::important
+All applications connected to a BAIP instance need to authenticate against this very same SAP Business AI Platform instance (central SCI is single source of truth). Only S/4 HANA Private Cloud edition and Ariba can authenticate against another Identity Provider.
+:::
 
 ## Staged Landscape Architecture
 
