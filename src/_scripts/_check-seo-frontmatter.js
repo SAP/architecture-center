@@ -28,7 +28,7 @@ const LIMITS = {
 const fs = require('fs');
 const path = require('path');
 const glob = require('glob');
-const matter = require('gray-matter');
+const { parseYamlFrontMatter } = require('./_yaml-frontmatter');
 
 const DOCS_GLOB = 'docs/**/*.{md,mdx}';
 const repoRoot = path.join(__dirname, '../..');
@@ -101,7 +101,7 @@ function main() {
     const raw = fs.readFileSync(path.join(repoRoot, rel), 'utf8');
     let data;
     try {
-      ({ data } = matter(raw));
+      ({ data } = parseYamlFrontMatter(raw));
     } catch (e) {
       annotate('error', rel, 1, `Could not parse front matter: ${e.message}`);
       errors++;

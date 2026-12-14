@@ -49,7 +49,7 @@ export const authStorage = {
             data.expiresAt = decoded.exp; // Store the expiry timestamp
           }
         } catch {
-          logger.warn("Could not decode token to get expiry date for BTP");
+          logger.warn("Could not decode token to get expiry date for SAP");
         }
       }
 
@@ -91,7 +91,7 @@ export const authStorage = {
                     authStorage.save(parsed);
                 }
             } catch (jwtError) {
-                logger.warn("Could not decode legacy token to get expiry date for BTP", jwtError);
+                logger.warn("Could not decode legacy token to get expiry date for SAP", jwtError);
             }
         }
         return parsed;
@@ -106,7 +106,7 @@ export const authStorage = {
                 authStorage.save(tokenOnly);
             }
         } catch (jwtError) {
-            logger.warn("Could not decode plain token string to get expiry date for BTP", jwtError);
+            logger.warn("Could not decode plain token string to get expiry date for SAP", jwtError);
         }
         return tokenOnly;
       }
@@ -137,7 +137,7 @@ export const authStorage = {
           updated.expiresAt = decoded.exp;
         }
       } catch {
-        logger.warn("Could not decode token during update to get expiry date for BTP");
+        logger.warn("Could not decode token during update to get expiry date for SAP");
       }
     }
 

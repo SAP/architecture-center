@@ -32,13 +32,13 @@ export default function UserDropdownNavbarItem() {
 
     const toggleDropdown = () => setIsDropdownOpen(!isDropdownOpen);
 
-    // const handleLogin = (provider: 'btp' | 'github') => {
+    // const handleLogin = (provider: 'sap' | 'github') => {
     //     window.location.href = `${backendUrl}/user/login?origin_uri=${encodeURIComponent(
     //         window.location.href
     //     )}&provider=${provider}`;
     // };
 
-    const handleLogin = (provider: 'btp' | 'github') => {
+    const handleLogin = (provider: 'sap' | 'github') => {
         const originUri = encodeURIComponent(window.location.href);
 
         if (provider === 'github') {
@@ -64,7 +64,7 @@ export default function UserDropdownNavbarItem() {
                     >
                         <Button
                             design="Emphasized"
-                            onClick={() => handleLogin('btp')}
+                            onClick={() => handleLogin('sap')}
                             className={styles.loginOptionButton}
                         >
                             Login with SAP
@@ -147,19 +147,19 @@ export default function UserDropdownNavbarItem() {
                                 </div>
                             )}
 
-                            {users.btp && (
+                            {users.sap && (
                                 <div className={styles.accountRow}>
                                     <div className={styles.accountInfo}>
                                         <div className={styles.accountIconPlaceholder}>
-                                            {users.btp.username?.substring(0, 2).toUpperCase() || 'BT'}
+                                            {users.sap.username?.substring(0, 2).toUpperCase() || 'SA'}
                                         </div>
                                         <div className={styles.accountDetails}>
-                                            <span className={styles.accountName}>{users.btp.username}</span>
+                                            <span className={styles.accountName}>{users.sap.username}</span>
                                             <span className={styles.accountProvider}>SAP</span>
                                         </div>
                                     </div>
                                     <button
-                                        onClick={() => logout('btp')}
+                                        onClick={() => logout('sap')}
                                         className={styles.crossButton}
                                         title="Logout from SAP"
                                     >
@@ -190,7 +190,7 @@ export default function UserDropdownNavbarItem() {
                                 </div>
                             </div>
 
-                            {user.provider === 'btp' && (
+                            {user.provider === 'sap' && (
                                 <div className={styles.userDropdown__section}>
                                     <h3 className={styles.userDropdown__sectionTitle}>
                                         <Link
@@ -262,7 +262,7 @@ export default function UserDropdownNavbarItem() {
                                 </Button>
 
                                 {/* Add login button for the other provider */}
-                                {user.provider === 'btp' && !users.github && (
+                                {user.provider === 'sap' && !users.github && (
                                     <Button
                                         design="Default"
                                         onClick={() => handleLogin('github')}
@@ -272,10 +272,10 @@ export default function UserDropdownNavbarItem() {
                                     </Button>
                                 )}
 
-                                {user.provider === 'github' && !users.btp && (
+                                {user.provider === 'github' && !users.sap && (
                                     <Button
                                         design="Default"
-                                        onClick={() => handleLogin('btp')}
+                                        onClick={() => handleLogin('sap')}
                                         className={styles.additionalLoginButton}
                                     >
                                         Login with SAP

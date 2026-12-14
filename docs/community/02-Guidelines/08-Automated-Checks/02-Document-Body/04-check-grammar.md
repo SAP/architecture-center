@@ -2,7 +2,7 @@
 sidebar_position: 4
 slug: /community/automated-checks/document-body/grammar
 title: Grammar and Prose Check with LanguageTool
-description: "How the non-blocking LanguageTool grammar check reviews prose in your changed docs and news pages, where its suggestions appear, and why it never fails a PR."
+description: "How the advisory LanguageTool grammar check reviews docs and news pages, where its suggestions appear, and why grammar findings do not block a PR."
 sidebar_label: Grammar
 keywords:
     - sap
@@ -23,14 +23,14 @@ unlisted: false
 contributors:
 last_update:
   author: cernus76
-  date: 2026-10-28
+  date: 2026-11-30
 ---
 
 When you open a pull request, a grammar and prose check reads the English text in your changed pages and offers gentle suggestions: a stray double word, a missing comma, an awkward construction. It is powered by [reviewdog](https://github.com/reviewdog/reviewdog) and [LanguageTool](https://dev.languagetool.org/), and it complements the [spell check](01-check-spelling.md) rather than replacing it.
 
 ## What this check does
 
-LanguageTool is a mature open-source proofreading engine. In our setup it runs **bundled inside the reviewdog action's container image**. There are no calls out to any external grammar API, so your prose never leaves the GitHub Actions runner. reviewdog then takes LanguageTool's findings and surfaces them where you can act on them.
+LanguageTool is a mature open-source proofreading engine. In our setup it runs **bundled inside the reviewdog action's container image**. It checks prose locally without calling an external grammar API. reviewdog writes its findings to the Actions run log. The grammar job has read-only repository access and does not receive a token for posting review comments.
 
 Think of it as a friendly editor reading over your shoulder:
 
@@ -62,18 +62,18 @@ language: en-US
 `.mdx` pages mix Markdown with JSX and `import` lines. Those lines look like broken sentences to a prose checker and generate the most false positives, so they are left out until the rules are tuned further. Plain `.md` pages (the vast majority of content, including everything the Quick Start editor produces) are fully covered.
 :::
 
-LanguageTool scans the tracked `docs/` and `news/` `.md` files on each run, and reviewdog then narrows the visible annotations down to the **lines you actually changed** in the PR. You will not be shown pre-existing issues in parts of a file you never touched.
+LanguageTool scans the tracked `docs/` and `news/` `.md` files on each run. The Actions log can include findings outside your changes. For pull requests, the separate reporting workflow limits the suggestions in its comment to the **lines you actually changed**. If GitHub omits the patch for a large change, the summary can include suggestions elsewhere on that changed page.
 
-## It never fails your PR
+## Grammar findings do not block your PR
 
-This is the most important thing to understand as a contributor: **the grammar check is non-blocking by design.** It can surface warnings, but it can never turn red and it can never stop your pull request from merging.
+**Grammar findings are advisory.** They do not fail the check, and the grammar check is not a required merge gate.
 
-Two independent safeguards guarantee this:
+The workflow keeps proofreading findings separate from failures:
 
 1. The action is run **without** reviewdog's fail-on-error flag (and exposes no input to turn it on), so reviewdog exits successfully no matter how many findings it reports.
-2. The step also carries `continue-on-error`, so even a hiccup (a read-only token on a fork PR, or the bundled server being slow to boot) cannot make the check fail.
+2. A LanguageTool startup or execution error fails the job and appears in Actions. This means proofreading did not complete; inspect the step log and rerun after resolving the failure. Other workflow failures, such as a checkout error, also remain visible.
 
-The reported `level` is `warning`, which only sets the severity label on the comments; it does not change the pass/fail outcome.
+The reported `level` is `warning`; it does not change the pass/fail outcome. The PR summary treats grammar suggestions as advisory and marks failed, cancelled, or unavailable scans as incomplete. Any suggestions from a failed scan are labelled partial. A grammar infrastructure failure does not make this check a required merge gate.
 
 :::tip This one is advisory
 If you see grammar suggestions, treat them as a helpful second read, not a gate. You are free to apply the ones that improve your text and ignore the ones that do not fit (technical phrasing, intentional style, product terminology).
@@ -81,16 +81,15 @@ If you see grammar suggestions, treat them as a helpful second read, not a gate.
 
 ## Where the suggestions appear
 
-Where you see the findings depends on how you opened the PR:
+Suggestions are available in the grammar step's **Actions run log**. For pull requests, the **🔎 Content check results** sticky comment also includes a **Check Grammar** section with suggestions for changed Markdown lines and a link to the full log. This works for both repository branches and forks. Push runs have logs but no PR comment.
 
-| Your situation | Where suggestions show up |
-| --- | --- |
-| Branch on the main repository (core contributors) | Inline **review comments** on your changed lines, on the **Files changed** tab (`github-pr-review`) |
-| Pull request from a **fork** | GitHub issues a read-only token, so the review comments cannot be posted. Open the grammar step's **Actions run log** to see the raw output, and a maintainer can relay any grammar suggestions on the pull request if needed |
+The separate `PR Check Comment` workflow runs after checks complete. It uses trusted default-branch code to read bounded grammar logs, escape their text, and publish the comment. It verifies that the findings belong to the PR's current commit before updating the summary. The grammar job itself does not post comments.
 
-Grammar is **advisory and non-blocking**, and it is **not** part of the sticky **🔎 Content check results** comment; its suggestions live only as the inline review comments above (or, for forks, in the Actions run log).
+:::note Reporting rollout
+Sticky-comment grammar reporting becomes available after the updated reporting workflow and its helper are merged into the repository's default branch. Until then, read the grammar step's Actions log. If the summary cannot retrieve or parse a log, it links to the check run so you can inspect the output directly.
+:::
 
-If you contributed through a fork (the recommended path for most community members) and do not see inline review comments, that is expected. Open the workflow run from the **Actions** tab and read the grammar step's log to see the same suggestions.
+The summary shows up to 20 grammar suggestions; the full log remains available for additional findings.
 
 ## What it does *not* flag
 
@@ -113,7 +112,7 @@ disabled_rules: WHITESPACE_RULE,EN_QUOTES,DASH_RULE,WORD_CONTAINS_UNDERSCORE,...
 Here is the short version of how to work with this check:
 
 - **Read the suggestions, apply what helps.** A flagged repeated word or missing comma is usually worth a quick fix.
-- **Do not chase a green check.** There is nothing to turn green here. The check is informational.
+- **Treat grammar findings as advice.** Fix the wording when it helps; grammar suggestions are not a merge requirement.
 - **Found a false positive?** Maintainers tune the check by appending the offending rule id to the `disabled_rules` list in the workflow. If a legitimate phrasing keeps getting flagged, mention it in your PR and a maintainer can silence that specific rule.
 
 :::warning

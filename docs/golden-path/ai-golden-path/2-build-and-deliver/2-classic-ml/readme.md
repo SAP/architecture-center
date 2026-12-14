@@ -242,7 +242,6 @@ Use when custom or customer-specific model training is required and foundation m
 
 - **[SAP Help - What is SAP AI Core](https://help.sap.com/docs/sap-ai-core/sap-ai-core-service-guide/what-is-sap-ai-core)**
 - **[SAP Help - What is SAP AI Launchpad](https://help.sap.com/docs/ai-launchpad/sap-ai-launchpad/what-is-sap-ai-launchpad)**
-- **[Learning How to Use SAP AI Core](https://learning.sap.com/learning-journeys/learning-how-to-use-the-sap-ai-core-service-on-sap-business-technology-platform)** – Complete learning journey covering training and serving
 - **[Training and Deploying Custom AI Models in SAP](https://developers.sap.com/tutorials/ai-core-custom-llm.html)** – Guide for custom model deployment
 - **[SAP AI Core Samples](https://github.com/SAP-samples/ai-core-samples)** – Sample notebooks and workflow templates for quick hands-on
 - **[Predictive AI with SAP AI Core](https://developers.sap.com/group.ai-core-get-started-basics.html)** – Get started tutorial covering fundamentals and first workflows
@@ -387,7 +386,6 @@ ORDER BY SIMILARITY DESC;
 
 **Learning Journeys:**
 
-- [Learning How to Use SAP AI Core](https://learning.sap.com/learning-journeys/learning-how-to-use-the-sap-ai-core-service-on-sap-business-technology-platform) – Complete learning journey covering training and serving
 - [Developing AI Models with Python Machine Learning Client](https://learning.sap.com/courses/developing-ai-models-with-the-python-machine-learning-client-for-sap-hana-1) – Hands-on training for hana-ml
 
 **Sample Code & References:**

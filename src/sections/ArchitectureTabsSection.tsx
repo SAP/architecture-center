@@ -36,7 +36,7 @@ export default function ArchitectureTabsSection(): JSX.Element {
 
     const getVisibleNavigationCards = () => {
         const { authProviders } = siteConfig.customFields as {
-            authProviders: Record<string, 'btp' | 'github'>;
+            authProviders: Record<string, 'sap' | 'github'>;
         };
 
         // Get the latest article
@@ -68,7 +68,7 @@ export default function ArchitectureTabsSection(): JSX.Element {
                 const isLoggedInWithRequiredProvider = users[requiredProvider] !== null;
                 disabled = !isLoggedInWithRequiredProvider;
             } else if ('requiresAuth' in card && card.requiresAuth) {
-                const isLoggedIn = users.github || users.btp;
+                const isLoggedIn = users.github || users.sap;
                 disabled = !isLoggedIn;
             }
 

@@ -50,7 +50,7 @@ const RA0000_PREFIX = 'docs/ref-arch/RA0000/';
 const fs = require('fs');
 const path = require('path');
 const glob = require('glob');
-const matter = require('gray-matter');
+const { parseYamlFrontMatter } = require('./_yaml-frontmatter');
 
 const DOCS_GLOB = 'docs/**/*.{md,mdx}';
 const repoRoot = path.join(__dirname, '../..');
@@ -179,7 +179,7 @@ function checkFile(rel, raw, data) {
 
   const lastUpdate = data.last_update && typeof data.last_update === 'object' ? data.last_update : {};
 
-  // last_update.date — gray-matter may yield a Date object or a string.
+  // last_update.date — YAML may yield a Date object or a string.
   const rawDate = lastUpdate.date;
   if (rawDate == null || rawDate === '') {
     warn('last_update', 'last_update.date is missing.');
@@ -226,7 +226,7 @@ function main() {
     const raw = fs.readFileSync(abs, 'utf8');
     let data;
     try {
-      ({ data } = matter(raw));
+      ({ data } = parseYamlFrontMatter(raw));
     } catch (e) {
       annotate(rel, 1, `Could not parse front matter: ${e.message}`);
       findingsByFile.push({ file: rel, findings: [{ line: 1, message: `Could not parse front matter: ${e.message}` }] });

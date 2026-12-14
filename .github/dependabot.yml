@@ -5,6 +5,7 @@ updates:
       - "/"
       - "/.github/workflows/wrangler"
       - "/.github/workflows/cspell"
+      - "/.github/workflows/workflow-security"
     schedule:
       interval: "daily"
       time: "08:30"
@@ -28,3 +29,24 @@ updates:
         applies-to: version-updates
         patterns: ["*"]
         update-types: ["patch"]
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "08:30"
+      timezone: "Europe/Berlin"
+    commit-message:
+      prefix: "chore(deps)"
+      include: "scope"
+    labels:
+      - "dependencies"
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-major"
+    groups:
+      github-actions:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: ["minor", "patch"]

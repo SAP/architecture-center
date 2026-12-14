@@ -5,7 +5,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const matter = require('gray-matter');
+const { parseYamlFrontMatter } = require('./_yaml-frontmatter');
 
 // Read all blog post files
 const blogDir = path.join(__dirname, '../../news');
@@ -23,7 +23,7 @@ const files = fs.readdirSync(blogDir)
     .map(file => {
         const filePath = path.join(blogDir, file);
         const content = fs.readFileSync(filePath, 'utf-8');
-        const { data: frontMatter } = matter(content);
+        const { data: frontMatter } = parseYamlFrontMatter(content);
         
         // Extract date and slug from filename (format: YYYY-MM-DD-slug.md)
         const dateMatch = file.match(/^(\d{4})-(\d{2})-(\d{2})-(.+)\.md$/);

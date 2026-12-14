@@ -12,27 +12,31 @@ interface GithubJwtPayload {
     email?: string;
     avatar?: string;
     githubAccessToken?: string;
+    isSapEmployee?: boolean;
 }
 
 interface AuthUser {
     username: string;
     email?: string;
     avatar?: string;
-    provider: 'github' | 'btp';
+    provider: 'github' | 'sap';
     githubAccessToken?: string;
-    expiresAt?: number; // Add expiresAt for BTP user, if applicable
+    expiresAt?: number;
+    isSapEmployee?: boolean;
+    token?: string;
 }
 interface DualAuthUsers {
     github: AuthUser | null;
-    btp: AuthUser | null;
+    sap: AuthUser | null;
 }
 interface AuthContextType {
     user: AuthUser | null;
     users: DualAuthUsers;
     loading: boolean;
-    logout: (provider?: 'github' | 'btp' | 'all') => void;
+    logout: (provider?: 'github' | 'sap' | 'all') => void;
     hasDualLogin: boolean;
     token: string | null;
+    sapAuthToken: string | null;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -50,11 +54,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             <AuthContext.Provider
                 value={{
                     user: null,
-                    users: { github: null, btp: null },
+                    users: { github: null, sap: null },
                     loading: true,
                     logout: () => {},
                     hasDualLogin: false,
                     token: null,
+                    sapAuthToken: null,
                 }}
             >
                 {children}
@@ -68,18 +73,18 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
 const AuthLogicProvider = ({ children }: { children: ReactNode }) => {
     const [user, setUser] = useState<AuthUser | null>(null);
-    const [users, setUsers] = useState<DualAuthUsers>({ github: null, btp: null });
+    const [users, setUsers] = useState<DualAuthUsers>({ github: null, sap: null });
     const [loading, setLoading] = useState(true);
     const [token, setToken] = useState<string | null>(null); // This token is specifically for GitHub
     const location = useLocation();
     const history = useHistory();
-    const btpLogoutTimerRef = useRef<NodeJS.Timeout | null>(null); // Ref to store the timer ID for BTP
+    const sapLogoutTimerRef = useRef<NodeJS.Timeout | null>(null); // Ref to store the timer ID for SAP
     const githubLogoutTimerRef = useRef<NodeJS.Timeout | null>(null); // Ref to store the timer ID for GitHub
 
     const clearAllLogoutTimers = () => {
-        if (btpLogoutTimerRef.current) {
-            clearTimeout(btpLogoutTimerRef.current);
-            btpLogoutTimerRef.current = null;
+        if (sapLogoutTimerRef.current) {
+            clearTimeout(sapLogoutTimerRef.current);
+            sapLogoutTimerRef.current = null;
         }
         if (githubLogoutTimerRef.current) {
             clearTimeout(githubLogoutTimerRef.current);
@@ -87,15 +92,15 @@ const AuthLogicProvider = ({ children }: { children: ReactNode }) => {
         }
     };
 
-    const scheduleBtpTokenExpiryCheck = (expiresAt: number) => {
-        if (btpLogoutTimerRef.current) clearTimeout(btpLogoutTimerRef.current); // Clear any existing BTP timer
+    const scheduleSapTokenExpiryCheck = (expiresAt: number) => {
+        if (sapLogoutTimerRef.current) clearTimeout(sapLogoutTimerRef.current); // Clear any existing SAP timer
 
         const currentTime = Math.floor(Date.now() / 1000); // Current time in seconds
         const timeLeft = expiresAt - currentTime; // Time left in seconds
 
         if (timeLeft <= 0) {
-            logger.info('BTP token already expired. Logging out BTP user.');
-            logout('btp');
+            logger.info('SAP token already expired. Logging out SAP user.');
+            logout('sap');
             return;
         }
 
@@ -105,9 +110,9 @@ const AuthLogicProvider = ({ children }: { children: ReactNode }) => {
         // Ensure delay is not negative or too small
         const effectiveDelay = Math.max(1000, delay); // Minimum 1 second delay
 
-        btpLogoutTimerRef.current = setTimeout(() => {
-            logger.info('BTP token expired or nearing expiry. Initiating BTP logout.');
-            logout('btp');
+        sapLogoutTimerRef.current = setTimeout(() => {
+            logger.info('SAP token expired or nearing expiry. Initiating SAP logout.');
+            logout('sap');
         }, effectiveDelay);
     };
 
@@ -122,7 +127,7 @@ const AuthLogicProvider = ({ children }: { children: ReactNode }) => {
     };
 
     const checkAuthTokens = () => {
-        const newUsers: DualAuthUsers = { github: null, btp: null };
+        const newUsers: DualAuthUsers = { github: null, sap: null };
         clearAllLogoutTimers(); // Clear timers whenever re-checking tokens
 
         try {
@@ -139,7 +144,8 @@ const AuthLogicProvider = ({ children }: { children: ReactNode }) => {
                             avatar: decodedPayload.avatar,
                             provider: 'github',
                             githubAccessToken: decodedPayload.githubAccessToken,
-                            expiresAt: githubAuthData.expiresAt, // Store session expiry
+                            expiresAt: githubAuthData.expiresAt,
+                            isSapEmployee: decodedPayload.isSapEmployee === true,
                         };
                         setToken(githubAuthData.token);
                         scheduleGithubTokenExpiryCheck(githubAuthData.expiresAt);
@@ -162,44 +168,46 @@ const AuthLogicProvider = ({ children }: { children: ReactNode }) => {
             if (authData && authData.token) {
                 // Only check if token exists
                 try {
-                    const decodedBtpToken = jwtDecode<{ exp?: number; email?: string }>(authData.token);
-                    if (decodedBtpToken.exp) {
+                    const decodedSapToken = jwtDecode<{ exp?: number; email?: string }>(authData.token);
+                    if (decodedSapToken.exp) {
                         const currentTime = Math.floor(Date.now() / 1000);
-                        if (decodedBtpToken.exp > currentTime) {
+                        if (decodedSapToken.exp > currentTime) {
                             // Token is still valid
-                            newUsers.btp = {
-                                username: (authData.email || decodedBtpToken.email || '').split('@')[0],
-                                email: authData.email || decodedBtpToken.email,
-                                provider: 'btp',
-                                expiresAt: decodedBtpToken.exp, // Store expiry for BTP user
+                            newUsers.sap = {
+                                username: (authData.email || decodedSapToken.email || '').split('@')[0],
+                                email: authData.email || decodedSapToken.email,
+                                provider: 'sap',
+                                expiresAt: decodedSapToken.exp, // Store expiry for SAP user
+                                token: authData.token,
                             };
-                            scheduleBtpTokenExpiryCheck(decodedBtpToken.exp); // Schedule check
+                            scheduleSapTokenExpiryCheck(decodedSapToken.exp); // Schedule check
                         } else {
-                            logger.info('BTP token found but is expired. Clearing BTP auth data.');
+                            logger.info('SAP token found but is expired. Clearing SAP auth data.');
                             authStorage.clear();
                         }
                     } else {
                         // No expiry in token, treat as valid for now but might be a legacy token
                         // Still create the user, but no auto-logout scheduling
-                        newUsers.btp = {
+                        newUsers.sap = {
                             username: authData.email.split('@')[0],
                             email: authData.email,
-                            provider: 'btp',
+                            provider: 'sap',
+                            token: authData.token,
                         };
                     }
                 } catch {
-                    logger.error('Invalid BTP token found in authStorage, removing it.');
+                    logger.error('Invalid SAP token found in authStorage, removing it.');
                     authStorage.clear();
                 }
             }
 
             setUsers(newUsers);
-            if (newUsers.github && newUsers.btp) {
+            if (newUsers.github && newUsers.sap) {
                 setUser(newUsers.github);
             } else if (newUsers.github) {
                 setUser(newUsers.github);
-            } else if (newUsers.btp) {
-                setUser(newUsers.btp);
+            } else if (newUsers.sap) {
+                setUser(newUsers.sap);
             } else {
                 setUser(null);
             }
@@ -208,7 +216,7 @@ const AuthLogicProvider = ({ children }: { children: ReactNode }) => {
             localStorage.removeItem('jwt_token');
             authStorage.clear();
             setUser(null);
-            setUsers({ github: null, btp: null });
+            setUsers({ github: null, sap: null });
             setToken(null);
             clearAllLogoutTimers();
         } finally {
@@ -220,7 +228,7 @@ const AuthLogicProvider = ({ children }: { children: ReactNode }) => {
         const initializeAuth = async () => {
             const params = new URLSearchParams(location.search);
             const githubTokenFromUrl = params.get('token');
-            const btpToken = params.get('t');
+            const sapAuthToken = params.get('t');
             const logoutSuccess = params.get('logout');
             const logoutProvider = params.get('provider');
 
@@ -239,18 +247,18 @@ const AuthLogicProvider = ({ children }: { children: ReactNode }) => {
                 // We will re-check tokens which will also schedule the expiry timer
                 checkAuthTokens();
                 // No immediate return or redirect, let the component re-render
-            } else if (btpToken) {
+            } else if (sapAuthToken) {
                 // SECURITY: Immediately clear token from URL to prevent exposure
                 history.replace({ ...location, search: '' });
 
-                // When BTP token is received, save it with expiry
-                authStorage.save({ token: btpToken });
+                // When SAP token is received, save it with expiry
+                authStorage.save({ token: sapAuthToken });
                 try {
-                    const BTP_API = siteConfig.customFields.backendUrl as string;
-                    const userInfoUrl = new URL(`${BTP_API}/user/getUserInfo`);
+                    const SAP_API = siteConfig.customFields.backendUrl as string;
+                    const userInfoUrl = new URL(`${SAP_API}/user/getUserInfo`);
                     userInfoUrl.searchParams.append('isNewLogin', 'true');
                     const responseUser = await fetch(userInfoUrl.toString(), {
-                        headers: { Authorization: `Bearer ${btpToken}` },
+                        headers: { Authorization: `Bearer ${sapAuthToken}` },
                         mode: 'cors',
                     });
                     if (responseUser.ok) {
@@ -258,26 +266,17 @@ const AuthLogicProvider = ({ children }: { children: ReactNode }) => {
                         // Update authStorage with email, which will also update/ensure expiry is set
                         authStorage.update({ email: dataUser.email });
 
-                        // Reload auth data to get the potentially updated expiresAt
-                        const updatedAuthData = authStorage.load();
-                        if (updatedAuthData && updatedAuthData.token) {
-                            const decodedBtpToken = jwtDecode<{ exp?: number; email?: string }>(updatedAuthData.token);
-                            setUser({
-                                username: updatedAuthData.email.split('@')[0],
-                                email: updatedAuthData.email,
-                                provider: 'btp',
-                                expiresAt: decodedBtpToken.exp,
-                            });
-                            if (decodedBtpToken.exp) {
-                                scheduleBtpTokenExpiryCheck(decodedBtpToken.exp);
-                            }
-                        }
+                        // Rebuild auth state immediately so users.sap (with its token) is
+                        // populated right away, instead of waiting for the storage event below.
+                        // Mirrors the GitHub branch above and avoids a transient window where the
+                        // SAP token is missing on the first request after SAP login.
+                        checkAuthTokens();
                     } else {
-                        logger.error('Failed to fetch BTP user info');
+                        logger.error('Failed to fetch SAP user info');
                         authStorage.clear();
                     }
                 } catch {
-                    logger.error('Error fetching BTP user info');
+                    logger.error('Error fetching SAP user info');
                     authStorage.clear();
                 }
                 window.dispatchEvent(new Event('storage'));
@@ -304,8 +303,8 @@ const AuthLogicProvider = ({ children }: { children: ReactNode }) => {
     // Get baseUrl from site config
     const baseUrl = siteConfig.baseUrl || '/';
 
-    const logout = (provider?: 'github' | 'btp' | 'all') => {
-        const BTP_API = siteConfig.customFields.backendUrl as string;
+    const logout = (provider?: 'github' | 'sap' | 'all') => {
+        const SAP_API = siteConfig.customFields.backendUrl as string;
         clearAllLogoutTimers();
 
         if (!provider || provider === 'all') {
@@ -313,13 +312,13 @@ const AuthLogicProvider = ({ children }: { children: ReactNode }) => {
             localStorage.removeItem('jwt_token');
             authStorage.clear();
             setUser(null);
-            setUsers({ github: null, btp: null });
+            setUsers({ github: null, sap: null });
 
             // Always redirect to base URL regardless of authentication type
             const baseRedirectUrl = window.location.origin + baseUrl;
-            if (users.btp) {
-                const logoutUrl = new URL(`${BTP_API}/user/logout`);
-                logoutUrl.searchParams.append('provider', 'btp');
+            if (users.sap) {
+                const logoutUrl = new URL(`${SAP_API}/user/logout`);
+                logoutUrl.searchParams.append('provider', 'sap');
                 logoutUrl.searchParams.append('origin_uri', baseRedirectUrl);
                 window.location.href = logoutUrl.toString();
             } else {
@@ -332,11 +331,11 @@ const AuthLogicProvider = ({ children }: { children: ReactNode }) => {
             const newUsers = { ...users, github: null };
             setUsers(newUsers);
             const baseRedirectUrl = window.location.origin + baseUrl;
-            if (newUsers.btp) {
-                setUser(newUsers.btp);
-                // Re-schedule BTP timer if BTP user is still logged in
-                if (newUsers.btp.expiresAt) {
-                    scheduleBtpTokenExpiryCheck(newUsers.btp.expiresAt);
+            if (newUsers.sap) {
+                setUser(newUsers.sap);
+                // Re-schedule SAP timer if SAP user is still logged in
+                if (newUsers.sap.expiresAt) {
+                    scheduleSapTokenExpiryCheck(newUsers.sap.expiresAt);
                 }
             } else {
                 setUser(null);
@@ -344,20 +343,20 @@ const AuthLogicProvider = ({ children }: { children: ReactNode }) => {
             // Trigger storage event to sync other tabs without a full page reload
             window.location.href = baseRedirectUrl;
             window.dispatchEvent(new Event('storage'));
-        } else if (provider === 'btp') {
+        } else if (provider === 'sap') {
             const authData = authStorage.load();
-            const btpToken = authData?.token;
+            const sapAuthToken = authData?.token;
             authStorage.clear();
-            const newUsers = { ...users, btp: null };
+            const newUsers = { ...users, sap: null };
             setUsers(newUsers);
 
             // Always redirect to base URL for consistency
             const baseRedirectUrl = window.location.origin + baseUrl;
 
-            if (btpToken) {
+            if (sapAuthToken) {
                 // NOTE: We don't pass the token in URL to avoid exposure in browser history/logs
                 // The backend should use session cookies for logout verification
-                const logoutUrl = new URL(`${BTP_API}/user/logout`);
+                const logoutUrl = new URL(`${SAP_API}/user/logout`);
                 logoutUrl.searchParams.append('origin_uri', baseRedirectUrl);
 
                 if (newUsers.github) {
@@ -367,7 +366,7 @@ const AuthLogicProvider = ({ children }: { children: ReactNode }) => {
                 }
                 window.location.href = logoutUrl.toString();
             } else {
-                logger.info('No BTP token found during BTP logout, clearing locally and redirecting to base URL.');
+                logger.info('No SAP token found during SAP logout, clearing locally and redirecting to base URL.');
                 if (newUsers.github) {
                     setUser(newUsers.github);
                     // No need to schedule github timer, it's already running if valid
@@ -379,10 +378,10 @@ const AuthLogicProvider = ({ children }: { children: ReactNode }) => {
         }
     };
 
-    const hasDualLogin = !!(users.github && users.btp);
+    const hasDualLogin = !!(users.github && users.sap);
 
     return (
-        <AuthContext.Provider value={{ user, users, loading, logout, hasDualLogin, token }}>
+        <AuthContext.Provider value={{ user, users, loading, logout, hasDualLogin, token, sapAuthToken: users.sap?.token ?? null }}>
             {children}
         </AuthContext.Provider>
     );
