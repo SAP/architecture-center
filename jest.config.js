@@ -6,6 +6,7 @@ module.exports = {
     moduleNameMapper: {
         '^@site/(.*)$': '<rootDir>/$1',
         '^@theme/(.*)$': '<rootDir>/src/theme/$1',
+        '^@generated/docusaurus.config$': '<rootDir>/__mocks__/docusaurus.config.js',
         '^@generated/(.*)$': '<rootDir>/.docusaurus/$1',
         '\\.(css|less|scss|sass)$': 'identity-obj-proxy',
         '\\.(jpg|jpeg|png|gif|svg|webp)$': '<rootDir>/__mocks__/fileMock.js',

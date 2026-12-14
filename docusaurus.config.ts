@@ -42,6 +42,7 @@ const config: Config = {
             '/quick-start': 'github',
         },
     },
+    clientModules: ['./src/clientModules/matomo.ts'],
     themes: ['@docusaurus/theme-mermaid'],
     plugins: [
         [require.resolve('docusaurus-plugin-image-zoom'), {}],

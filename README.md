@@ -41,6 +41,28 @@ This will start the Docusaurus development server. Open http://localhost:3000 in
 
 The development server supports hot reloading - changes to source files will automatically refresh the browser.
 
+##### Local Matomo analytics (optional)
+
+The public tracker configuration is defined in `src/clientModules/matomo.ts`:
+Matomo URL `http://localhost:8000/`, website ID `1`. Adjust `matomoConfig` for your
+local installation, or set it to `null` to disable tracking. No `.env` values are needed.
+Restart the development server after changing configuration.
+
+Tracking is restricted to site hosts `localhost`, `127.0.0.1`, and `[::1]`. It remains
+disabled on deployed hosts; the endpoint and host restriction need review before deployment.
+
+This first increment records the initial page and subsequent Docusaurus navigation,
+using the current page title and URL. Only the final branding suffix
+(` | SAP Architecture Center`) is removed from the analytics title, using the configured
+site title and delimiter; the browser-tab title is unchanged. Heading fragments and search-highlighting
+(`_highlight`) changes do not produce extra views; campaign parameters are retained.
+The search route is deliberately untracked for now because its query changes while typing.
+Diagram events, automatic link tracking, custom dimensions, and heartbeat are not enabled yet.
+
+In browser DevTools, filter Network requests for `matomo.php`: expect one page-view
+request per content-page navigation. Check the local Matomo real-time visitor log as well.
+Do not add the standard Matomo snippet alongside this integration: it would duplicate views.
+
 #### 4. Build for Production
 
 ```bash
