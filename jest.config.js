@@ -5,6 +5,7 @@ module.exports = {
     testMatch: ['**/__tests__/**/*.ts?(x)', '**/?(*.)+(spec|test).ts?(x)'],
     moduleNameMapper: {
         '^@site/(.*)$': '<rootDir>/$1',
+        '^@theme/Admonition$': '<rootDir>/node_modules/@docusaurus/theme-classic/lib/theme/Admonition/index.js',
         '^@theme/(.*)$': '<rootDir>/src/theme/$1',
         '^@generated/docusaurus.config$': '<rootDir>/__mocks__/docusaurus.config.js',
         '^@generated/(.*)$': '<rootDir>/.docusaurus/$1',
@@ -20,6 +21,13 @@ module.exports = {
     setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
     moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json'],
     transform: {
+        '^.+DrawioResources\\.jsx$': ['ts-jest', {
+            tsconfig: {
+                allowJs: true,
+                jsx: 'react',
+                esModuleInterop: true,
+            },
+        }],
         '^.+\\.tsx?$': ['ts-jest', {
             tsconfig: {
                 jsx: 'react',

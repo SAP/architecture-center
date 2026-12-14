@@ -57,3 +57,24 @@ export function trackPageView(config: MatomoConfig | null | undefined, title?: s
     tracker.push(['trackPageView']);
     lastTrackedUrl = url;
 }
+
+export function trackDrawioDownloadClick(publicDiagramId: string | undefined): void {
+    if (!initialized || typeof window === 'undefined') return;
+
+    // The remark plugin supplies this ID from published front matter and the
+    // original relative path. Never fall back to URLs or user-provided filenames.
+    if (!publicDiagramId || !/^[A-Za-z0-9._-]{1,64}\/[^?#\\\x00-\x1f\x7f]+\.drawio$/i.test(publicDiagramId)) return;
+    const segments = publicDiagramId.split('/');
+    if (segments.some((segment) => !segment || segment === '.' || segment === '..')) return;
+
+    // Matomo's Downloads report uses URLs. This reporting-only URL represents
+    // the stable public ID; the browser still follows the original asset href.
+    try {
+        const downloadUrl = new URL(`/${segments.map(encodeURIComponent).join('/')}`, window.location.origin).href;
+        // Explicit classification supports .drawio without automatic extension
+        // detection. Do not also send an event or enable global link tracking.
+        window._paq?.push(['trackLink', downloadUrl, 'download']);
+    } catch {
+        // Analytics failures must never interfere with the native download link.
+    }
+}

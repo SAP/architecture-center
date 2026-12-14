@@ -134,3 +134,96 @@ test('disabled tracking leaves an existing queue untouched', () => {
     expect(push).not.toHaveBeenCalled();
     expect(document.querySelectorAll('script')).toHaveLength(0);
 });
+
+test('a drawio download click sends one native action with only the public diagram identity', () => {
+    tracker.trackPageView(config);
+    tracker.trackDrawioDownloadClick('001234/architecture.drawio');
+
+    expect(commands().slice(5)).toEqual([
+        ['trackLink', 'http://localhost/001234/architecture.drawio', 'download'],
+    ]);
+    expect(commands().some(([method]) => method === 'trackEvent' || method === 'enableLinkTracking')).toBe(false);
+});
+
+test('each activation records exactly one download, including repeated clicks on the same diagram', () => {
+    tracker.trackPageView(config);
+    tracker.trackDrawioDownloadClick('137800/architecture.drawio');
+    tracker.trackDrawioDownloadClick('137800/architecture.drawio');
+
+    expect(commands().filter(([method]) => method === 'trackLink')).toEqual([
+        ['trackLink', 'http://localhost/137800/architecture.drawio', 'download'],
+        ['trackLink', 'http://localhost/137800/architecture.drawio', 'download'],
+    ]);
+});
+
+test('diagram identities distinguish documents and multiple source diagrams without build hashes', () => {
+    tracker.trackPageView(config);
+    const ids = ['001234/architecture.drawio', '137800/architecture.drawio', '137800/detail.drawio'];
+    for (const id of ids) {
+        tracker.trackDrawioDownloadClick(id);
+    }
+
+    expect(commands().filter(([method]) => method === 'trackLink').map((command) => command[1])).toEqual(
+        ids.map((id) => `http://localhost/${id}`)
+    );
+});
+
+test('native download reporting URLs exclude page query parameters and encode public filenames', () => {
+    navigate('/docs/ref-arch/137800?utm_source=newsletter#diagram', 'Architecture');
+    tracker.trackPageView(config);
+    tracker.trackDrawioDownloadClick('137800/architecture overview.drawio');
+
+    expect(commands().filter(([method]) => method === 'trackLink')).toEqual([
+        ['trackLink', 'http://localhost/137800/architecture%20overview.drawio', 'download'],
+    ]);
+});
+
+test.each([
+    undefined,
+    '',
+    'user-edited.drawio',
+    'blob:http://localhost/private.drawio',
+    'https://example.com/private.drawio',
+    '137800/architecture.drawio?token=secret',
+    '137800/architecture#contents.drawio',
+    '137800/local\\architecture.drawio',
+    '137800/local\narchitecture.drawio',
+    '137800/\ud800.drawio',
+    './architecture.drawio',
+    '../architecture.drawio',
+    '137800/../architecture.drawio',
+])('does not track absent or unsafe diagram metadata: %s', (id) => {
+    tracker.trackPageView(config);
+    tracker.trackDrawioDownloadClick(id);
+
+    expect(commands().filter(([method]) => method === 'trackLink')).toHaveLength(0);
+});
+
+test('download clicks do nothing when tracking has not been initialized', () => {
+    tracker.trackPageView(null);
+    tracker.trackDrawioDownloadClick('137800/architecture.drawio');
+
+    expect(window._paq).toBeUndefined();
+    expect(document.querySelectorAll('script')).toHaveLength(0);
+});
+
+test('download clicks use the live processor without requiring the Matomo script to be available', () => {
+    tracker.trackPageView(config);
+    const push = jest.fn();
+    window._paq = { push };
+    tracker.trackDrawioDownloadClick('137800/architecture.drawio');
+
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalledWith([
+        'trackLink', 'http://localhost/137800/architecture.drawio', 'download',
+    ]);
+});
+
+test('Matomo failures cannot throw from a download activation', () => {
+    tracker.trackPageView(config);
+    window._paq = { push: () => { throw new Error('Matomo unavailable'); } };
+
+    expect(() => tracker.trackDrawioDownloadClick('137800/architecture.drawio')).not.toThrow();
+    delete window._paq;
+    expect(() => tracker.trackDrawioDownloadClick('137800/architecture.drawio')).not.toThrow();
+});

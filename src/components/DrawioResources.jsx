@@ -1,5 +1,5 @@
 import { FlexBox, Button } from '@ui5/webcomponents-react';
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import '@ui5/webcomponents-icons/dist/copy.js';
 import '@ui5/webcomponents-icons/dist/accept.js';
 import IconButton from '@mui/material/IconButton';
@@ -9,13 +9,14 @@ import Admonition from '@theme/Admonition';
 import Link from '@docusaurus/Link';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import logger from '@site/src/utils/logger';
+import { trackDrawioDownloadClick } from '@site/src/analytics/matomoTracker';
 import LinkDrawioViewer from './LinkDrawioViewer';
 
 // eventually, the drawio image won't be there locally. we'll generate it before deployment
 // locally, use fallback image
 const FALLBACK_IMG = '/img/fallback-drawio-img.svg';
 
-export default function DrawioResources({ drawioFile, drawioXml, drawioImg, drawioTitle }) {
+export default function DrawioResources({ drawioFile, drawioXml, drawioImg, drawioTitle, drawioDownloadId }) {
     const path = useBaseUrl(FALLBACK_IMG);
     const [copied, setCopied] = useState(false);
     const [imgSrc, setImgSrc] = useState(drawioImg ?? path);
@@ -161,8 +162,19 @@ export default function DrawioResources({ drawioFile, drawioXml, drawioImg, draw
                     wrap="Wrap"
                     style={{ marginTop: 22, gap: '8px normal' }}
                 >
-                    <a href={drawioFile} download>
-                        <Button design="Emphasized" style={{ width: 150, borderRadius: '24px' }}>
+                    <a
+                        href={drawioFile}
+                        download
+                        data-matomo-drawio-download-id={drawioDownloadId}
+                        onAuxClick={(event) => {
+                            if (event.button === 1) trackDrawioDownloadClick(drawioDownloadId);
+                        }}
+                    >
+                        <Button
+                            design="Emphasized"
+                            onClick={() => trackDrawioDownloadClick(drawioDownloadId)}
+                            style={{ width: 150, borderRadius: '24px' }}
+                        >
                             Download
                         </Button>
                     </a>

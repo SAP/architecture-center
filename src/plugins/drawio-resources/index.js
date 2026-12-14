@@ -31,6 +31,16 @@ export default (options) => {
                     passProp('drawioFile', `drawio${counter}`),
                     passProp('drawioXml', `drawioXml${counter}`),
                 ];
+                const documentId = vfile.data.frontMatter?.id;
+                if (documentId !== undefined && documentId !== null) {
+                    // Public analytics identity, independent of webpack's asset hash.
+                    const diagramPath = node.url.replace(/^\.\//, '').replace(/^drawio\//, '');
+                    props.push({
+                        type: 'mdxJsxAttribute',
+                        name: 'drawioDownloadId',
+                        value: `${documentId}/${diagramPath}`,
+                    });
+                }
 
                 // drawio/demo.drawio -> import the image from images/demo.svg
                 const imgPath = `images/${node.url.split('drawio/')[1].split('.drawio')[0]}.svg`;
