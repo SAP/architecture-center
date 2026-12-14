@@ -191,10 +191,10 @@ test('all three validators consume benign YAML and keep their field checks', asy
             assert.equal(result.status, 0, `${validator}: ${result.output}`);
             assert.match(result.output, /Checked \*\*1\*\*/);
         }
-        write(docPath, benign.replace('contributors: [octocat]', 'contributors: [I123456]'));
+        write(docPath, benign.replace('contributors: [octocat]', 'contributors: [I012345]'));
         const result = runScript('_check-contributor-ids.js', [docPath]);
         assert.equal(result.status, 1, result.output);
-        assert.match(result.output, /contributor `I123456`/);
+        assert.match(result.output, /contributor `I012345`/);
     });
 });
 
