@@ -69,7 +69,7 @@ Note: There can only be one productive SAP Business AI Platform instance connect
  
 ## Core Rules
 
-:::important
+:::info Important
 All applications connected to a BAIP instance need to authenticate against this very same SAP Business AI Platform instance (central SCI is single source of truth). Only S/4 HANA Private Cloud edition and Ariba can authenticate against another Identity Provider.
 :::
 
