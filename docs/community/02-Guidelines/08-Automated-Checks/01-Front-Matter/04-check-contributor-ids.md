@@ -32,7 +32,7 @@ If you are new to front matter, read the [front matter guide](../../04-front-mat
 
 ## Why this check exists
 
-An SAP internal user ID (for example `I057866`) is an internal identifier. It means nothing to the public visitors who read this open-source site, it cannot be linked to a profile, and it should not be published in content that lives on the open web. Every contributor already has a **GitHub username** — that is what belongs in the `author` and `contributors` fields, because the site renders it and links it back to the person's GitHub profile.
+An SAP internal user ID (for example `I012345`) is an internal identifier. It means nothing to the public visitors who read this open-source site, it cannot be linked to a profile, and it should not be published in content that lives on the open web. Every contributor already has a **GitHub username** — that is what belongs in the `author` and `contributors` fields, because the site renders it and links it back to the person's GitHub profile.
 
 ## What this check looks at
 
@@ -49,7 +49,7 @@ On each in-scope page the check reads three front matter fields:
 - `author` (a top-level field, if the page happens to use one)
 - every entry in the `contributors` list
 
-A value is flagged when it matches the SAP user-ID shape: **one of the letters `I`, `D`, or `C` followed by six or more digits** (case-insensitive). Examples that are flagged: `I057866`, `D012345`, `C1234567`. An ordinary GitHub username — which is never a single letter followed by only digits — is never flagged.
+A value is flagged when it matches the SAP user-ID shape: **one of the letters `I`, `D`, or `C` followed by six or more digits** (case-insensitive). Examples that are flagged: `I012345`, `D012345`, `C012345`. An ordinary GitHub username — which is never a single letter followed by only digits — is never flagged.
 
 :::info
 Scope is computed from the diff between your branch and its base, so touching one small page will never drag unrelated pages into the check.
@@ -62,9 +62,9 @@ A page that **fails** the check:
 ```yaml
 contributors:
   - jane-doe
-  - I057866        # ❌ internal user ID
+  - I012345        # ❌ internal user ID
 last_update:
-  author: I057866  # ❌ internal user ID
+  author: I012345  # ❌ internal user ID
   date: 2026-10-27
 ```
 
