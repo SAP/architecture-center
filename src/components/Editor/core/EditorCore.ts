@@ -45,6 +45,8 @@ import {
   updateNode,
   serializeState,
   deserializeState,
+  updateColWidths,
+  TableColumnChange,
 } from './EditorState';
 import { DOMReconciler } from './DOMReconciler';
 import {
@@ -3620,11 +3622,26 @@ export class EditorCore {
     this.render();
   }
 
+  // Keeps saved column widths attached to their columns when columns are
+  // inserted, deleted, moved or duplicated (widths are stored by position).
+  private moveColWidths(tableKey: string, change: TableColumnChange): void {
+    const table = this.state.nodeMap.get(tableKey);
+    if (!table || table.type !== 'table' || !table.colWidths) return;
+
+    const colWidths = updateColWidths(table.colWidths, change);
+    this.state.nodeMap.set(tableKey, { ...table, colWidths });
+
+    if (this.opLogger) {
+      this.opLogger.logNodeUpdate(tableKey, { colWidths });
+    }
+  }
+
   private insertTableColAt(tableKey: string, atIndex: number): void {
     const table = getNode(this.state, tableKey);
     if (!table || table.type !== 'table') return;
 
     this.history.push(this.state, this.selection);
+    this.moveColWidths(tableKey, { type: 'insert', index: atIndex });
 
     const insertedCells: { cellKey: string; textKey: string; rowKey: string }[] = [];
 
@@ -3707,6 +3724,7 @@ export class EditorCore {
     if (!firstRow || (firstRow as any).children.length <= 1) return; // Don't delete last column
 
     this.history.push(this.state, this.selection);
+    this.moveColWidths(tableKey, { type: 'delete', index: colIndex });
 
     const deletedCells: string[] = [];
 
@@ -3756,6 +3774,7 @@ export class EditorCore {
     if (!table || table.type !== 'table') return;
 
     this.history.push(this.state, this.selection);
+    this.moveColWidths(tableKey, { type: 'move', from: fromIndex, to: toIndex });
 
     (table as any).children.forEach((rowKey: string) => {
       const row = this.state.nodeMap.get(rowKey);
@@ -3816,6 +3835,7 @@ export class EditorCore {
     if (!table || table.type !== 'table') return;
 
     this.history.push(this.state, this.selection);
+    this.moveColWidths(tableKey, { type: 'duplicate', index: colIndex });
 
     (table as any).children.forEach((rowKey: string) => {
       const row = this.state.nodeMap.get(rowKey);
