@@ -32,7 +32,10 @@
 
 .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    /* Fixed track width = the landing page's card width ((1440 − 4×24) / 5 = 268px),
+       so ref-arch tiles are the same width as the homepage domain cards regardless of
+       this page's narrower content column. auto-fill packs as many 268px columns as fit. */
+    grid-template-columns: repeat(auto-fill, 260px);
     gap: 24px;
     width: 100%;
 }
@@ -288,17 +291,13 @@
     }
 }
 
-/* ── Responsive ── */
-@media (max-width: 768px) {
-    .grid {
-        grid-template-columns: repeat(2, 1fr);
-        gap: 16px;
-    }
-}
-
+/* ── Responsive ──
+   auto-fill handles the column count at every width; drop to a single full-width
+   card on phones so a fixed 268px track never overflows a narrow screen. */
 @media (max-width: 600px) {
     .grid {
         grid-template-columns: 1fr;
+        gap: 16px;
     }
 
     .groupHeading {
