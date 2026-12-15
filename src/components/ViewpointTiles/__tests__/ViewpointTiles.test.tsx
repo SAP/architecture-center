@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import ViewpointTiles from '..';
 
 let mockWindowSize: 'mobile' | 'desktop' = 'mobile';
+let mockTheme: 'light' | 'dark' = 'light';
 
 jest.mock('@docusaurus/Link', () => ({
     __esModule: true,
@@ -39,7 +40,7 @@ jest.mock('@docusaurus/theme-common', () => ({
     useWindowSize: () => mockWindowSize,
     ThemedComponent: ({ children }: {
         children: (props: { theme: 'light' | 'dark'; className: string }) => React.ReactNode;
-    }) => children({ theme: 'light', className: 'theme-light' }),
+    }) => children({ theme: mockTheme, className: `theme-${mockTheme}` }),
 }));
 
 jest.mock('@docusaurus/theme-common/internal', () => {
@@ -67,6 +68,7 @@ function NavigationHarness({ initiallyShown = false }: { initiallyShown?: boolea
 
 beforeEach(() => {
     mockWindowSize = 'mobile';
+    mockTheme = 'light';
     window.history.replaceState({}, '', '/preview/docs/ref-arch');
 });
 
@@ -129,5 +131,35 @@ describe('ViewpointTiles navigation', () => {
 
         expect(screen.getByRole('navigation')).toBeVisible();
         expect(window.location.search).toBe('?archive=true');
+    });
+});
+
+function logoSrc(linkName: RegExp): string | null | undefined {
+    return screen.getByRole('link', { name: linkName }).querySelector('img')?.getAttribute('src');
+}
+
+describe('ViewpointTiles partner logos', () => {
+    it('renders the light logo in light mode', () => {
+        render(<NavigationHarness />);
+        expect(logoSrc(/Amazon Web Services/)).toBe('/preview/img/landingPage/AC_amazon_logo_light.webp');
+    });
+
+    it('renders the dark logo in dark mode when a dark variant exists', () => {
+        mockTheme = 'dark';
+        render(<NavigationHarness />);
+        expect(logoSrc(/Amazon Web Services/)).toBe('/preview/img/landingPage/AC_amazon_logo_dark.webp');
+    });
+
+    it('falls back to the light logo in dark mode for single-variant partners', () => {
+        mockTheme = 'dark';
+        render(<NavigationHarness />);
+        // Google Cloud Platform ships only a light logo, so dark must fall back to it.
+        expect(logoSrc(/Google Cloud Platform/)).toBe('/preview/img/landingPage/AC_google_logo.webp');
+    });
+
+    it('marks the logo decorative (empty alt) so the title is not announced twice', () => {
+        render(<NavigationHarness />);
+        const img = screen.getByRole('link', { name: /Amazon Web Services/ }).querySelector('img');
+        expect(img).toHaveAttribute('alt', '');
     });
 });
