@@ -38,7 +38,9 @@ const groups: ViewpointGroup[] = [
         subtitle: 'Explore architectures for different technology domains',
         tiles: techDomain.map((d) => ({
             title: d.title,
-            description: `Reference architectures and best practices across ${d.title}.`,
+            // Title sits mid-sentence (not at the end) so abbreviated names like
+            // "Application Dev. & Automation" don't read as a trailing-period cut-off.
+            description: `Reference architectures and best practices for the ${d.title} domain.`,
             query: `?expanded=${d.id}`,
             icon: domainIcons[d.id] ?? <FaCode />,
             highlighted: highlightedDomains.has(d.id),
