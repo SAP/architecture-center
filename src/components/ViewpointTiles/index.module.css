@@ -126,11 +126,11 @@
 }
 
 /* ── Partner logo (shown instead of the glyph icon) ──
-   Same technique as the landing-page carousel: the logo fills the box and
-   object-fit: contain preserves its aspect ratio. The box height is the single
-   knob for logo size. */
+   These are wide wordmark logos, so the WIDTH is the binding cap (like the
+   carousel) — otherwise a wide logo scales up to fill the height and looks
+   zoomed. Height is a secondary cap; aspect ratio is preserved. */
 .cardLogo {
-    height: 56px;
+    height: 40px;
     display: flex;
     align-items: center;
     justify-content: flex-start;
@@ -139,8 +139,10 @@
 }
 
 .logoImg {
-    width: 100%;
-    height: 100%;
+    width: auto;
+    height: auto;
+    max-width: 120px;
+    max-height: 40px;
     object-fit: contain;
     object-position: left center;
     display: block;
