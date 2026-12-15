@@ -1,0 +1,257 @@
+/* Viewpoint tiles for the /docs/ref-arch landing page.
+   The card look and hover behaviour deliberately match the homepage domain
+   cards (src/sections/TechnologyDomainSection.module.css): lift + glow, a
+   shimmer sweep, title colour shift, and an expanding "View" label. */
+
+.viewpoints {
+    width: 100%;
+    margin: 8px 0 24px 0;
+}
+
+.group {
+    margin-bottom: 48px;
+}
+
+.group:last-child {
+    margin-bottom: 0;
+}
+
+.groupHeading {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--ifm-font-color-base);
+    margin: 0 0 4px 0;
+}
+
+.groupSubtitle {
+    font-size: 1rem;
+    color: var(--ifm-color-content-secondary);
+    margin: 0 0 20px 0;
+    line-height: 1.5;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 24px;
+    width: 100%;
+}
+
+/* ── Card ── */
+.card {
+    background: var(--glass-bg);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--border-radius-md);
+    padding: 28px 24px;
+    text-decoration: none;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275),
+        box-shadow 0.4s ease,
+        border-color 0.4s ease;
+    cursor: pointer;
+    min-height: 220px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+    overflow: hidden;
+    position: relative;
+}
+
+.card:hover {
+    transform: translateY(-8px);
+    box-shadow: 0 12px 40px rgba(0, 112, 242, 0.2);
+    border: 1px solid var(--ifm-color-primary);
+    text-decoration: none;
+}
+
+/* Shimmer sweep */
+.card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg,
+            transparent,
+            rgba(255, 255, 255, 0.2),
+            transparent);
+    transition: 0.5s;
+    z-index: 10;
+    pointer-events: none;
+}
+
+.card:hover::before {
+    left: 100%;
+}
+
+/* ── Icon ── */
+.cardIcon {
+    width: 56px;
+    height: 56px;
+    background: white;
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 18px;
+    flex-shrink: 0;
+    box-shadow: 0 4px 12px rgba(0, 112, 242, 0.2);
+}
+
+.cardIcon svg {
+    width: 26px;
+    height: 26px;
+    background: var(--gradient-primary);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+/* Highlighted tiles (AI & Machine Learning, Data & Analytics) use the accent
+   gradient for the icon and the view link, matching the homepage domain cards. */
+.highlighted .cardIcon {
+    background: var(--gradient-primary);
+    box-shadow: 0 4px 12px rgba(0, 112, 242, 0.3);
+}
+
+.highlighted .cardIcon svg {
+    background: none;
+    -webkit-background-clip: unset;
+    background-clip: unset;
+    -webkit-text-fill-color: unset;
+    color: white;
+}
+
+/* ── Partner logo (shown instead of the glyph icon) ──
+   Same technique as the landing-page carousel: the logo fills the box and
+   object-fit: contain preserves its aspect ratio. The box height is the single
+   knob for logo size. */
+.cardLogo {
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    margin-bottom: 18px;
+    flex-shrink: 0;
+}
+
+.logoImg {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: left center;
+    display: block;
+}
+
+/* ── Title ── */
+.cardTitle {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: #1a1a2e;
+    margin: 0 0 8px 0;
+    line-height: 1.3;
+    transition: color 0.3s ease;
+}
+
+.card:hover .cardTitle {
+    color: var(--ifm-color-primary);
+}
+
+[data-theme='dark'] .cardTitle {
+    color: var(--ifm-font-color-base);
+}
+
+[data-theme='dark'] .card:hover .cardTitle {
+    color: var(--ifm-color-primary-lightest);
+}
+
+/* ── Description ── */
+.cardDescription {
+    font-size: 0.85rem;
+    color: #6b7280;
+    line-height: 1.55;
+    margin: 0 0 auto 0;
+    flex: 1;
+}
+
+[data-theme='dark'] .cardDescription {
+    color: var(--ifm-color-content-secondary);
+}
+
+/* ── View link ── */
+.viewLink {
+    display: inline-flex;
+    align-items: center;
+    font-weight: 600;
+    margin-top: 16px;
+    overflow: hidden;
+}
+
+.viewLinkText {
+    font-size: 0.875rem;
+    color: var(--ifm-color-primary);
+    max-width: 0;
+    opacity: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    transition: max-width 0.4s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s ease, margin-right 0.4s ease;
+    margin-right: 0;
+}
+
+.viewLinkArrow {
+    font-size: 1.75rem;
+    color: var(--ifm-color-primary);
+    transition: transform 0.3s ease;
+}
+
+.card:hover .viewLinkText {
+    max-width: 150px;
+    opacity: 1;
+    margin-right: 4px;
+}
+
+.card:hover .viewLinkArrow {
+    transform: translateX(4px);
+}
+
+/* Highlighted tiles use the gradient for the view link too. */
+.highlighted .viewLinkText {
+    background: var(--gradient-primary);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.highlighted .viewLinkArrow {
+    background: var(--gradient-primary);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+/* ── Dark mode card ── */
+[data-theme='dark'] .card:hover {
+    border: 1px solid var(--ifm-color-primary-lighter);
+    box-shadow: 0 12px 40px rgba(0, 112, 242, 0.4);
+}
+
+/* ── Responsive ── */
+@media (max-width: 768px) {
+    .grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 16px;
+    }
+}
+
+@media (max-width: 600px) {
+    .grid {
+        grid-template-columns: 1fr;
+    }
+
+    .groupHeading {
+        font-size: 1.3rem;
+    }
+}
