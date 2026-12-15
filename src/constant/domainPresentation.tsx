@@ -26,6 +26,11 @@ export const domainIcons: Record<string, JSX.Element> = {
 // Domains that get the accent-gradient treatment.
 export const highlightedDomains = new Set(['ai', 'data']);
 
+// Card description shown under a domain's title. Shared by the homepage domain
+// cards and the /docs/ref-arch viewpoint tiles so the two read identically.
+export const domainCardDescription = (title: string): string =>
+    `Explore architectures and best practices for ${title.toLowerCase()}`;
+
 export interface Logo {
     light: string;
     dark?: string;

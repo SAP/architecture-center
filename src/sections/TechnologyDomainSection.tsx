@@ -1,7 +1,7 @@
 import React, { JSX } from 'react';
 import { Title, Text } from '@ui5/webcomponents-react';
 import { techDomain } from '../constant/constants';
-import { domainIcons, highlightedDomains, partnerLogos } from '../constant/domainPresentation';
+import { domainIcons, highlightedDomains, partnerLogos, domainCardDescription } from '../constant/domainPresentation';
 import Link from '@docusaurus/Link';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import { FaCode } from 'react-icons/fa';
@@ -38,7 +38,7 @@ function DomainCard({ domain, onNavigationStart }: DomainCardProps): JSX.Element
             </div>
             <h3 className={styles.domainTitle}>{domain.title}</h3>
             <p className={styles.domainDescription}>
-                Explore architectures and best practices for {domain.title.toLowerCase()}
+                {domainCardDescription(domain.title)}
             </p>
             <span className={styles.viewLink}>
                 <span className={styles.viewLinkText}>View Architectures</span>
