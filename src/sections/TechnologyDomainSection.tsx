@@ -102,6 +102,9 @@ export default function TechnologyDomainSection(): JSX.Element {
 
     function renderLogo(item: LogoItem, idx: number, isDuplicate = false) {
         const logo = partnerLogos[item.id];
+        // Guard the shared-map lookup so a missing/renamed id degrades gracefully
+        // instead of throwing and taking down the whole section (parity with ViewpointTiles).
+        if (!logo) return null;
         const imgSrc = colorMode === 'dark' && logo.dark ? getImg(logo.dark) : getImg(logo.light);
         const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
             e.preventDefault();

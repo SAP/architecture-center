@@ -83,12 +83,16 @@ function ViewpointCard({ tile, onClick }: {
 }): JSX.Element {
     const { withBaseUrl } = useBaseUrlUtils();
     const { logo } = tile;
+    // Concise link name (title) via aria-label, with the description exposed to AT
+    // as the link's description rather than swallowed into a verbose name.
+    const descriptionId = React.useId();
 
     return (
         <Link
             to={withBaseUrl(`/docs/ref-arch${tile.query}`)}
             className={`${styles.card} ${tile.highlighted ? styles.highlighted : ''}`}
             aria-label={tile.title}
+            aria-describedby={descriptionId}
             onClick={onClick}
         >
             {logo ? (
@@ -113,7 +117,7 @@ function ViewpointCard({ tile, onClick }: {
                 <div className={styles.cardIcon} aria-hidden="true">{tile.icon}</div>
             )}
             <h3 className={styles.cardTitle}>{tile.title}</h3>
-            <p className={styles.cardDescription}>{tile.description}</p>
+            <p id={descriptionId} className={styles.cardDescription}>{tile.description}</p>
             <span className={styles.viewLink} aria-hidden="true">
                 <span className={styles.viewLinkText}>View Architectures</span>
                 <span className={styles.viewLinkArrow}>→</span>
