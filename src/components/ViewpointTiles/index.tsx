@@ -1,7 +1,8 @@
 import React, { JSX } from 'react';
 import Link from '@docusaurus/Link';
 import useBaseUrl, { useBaseUrlUtils } from '@docusaurus/useBaseUrl';
-import ThemedImage from '@theme/ThemedImage';
+import { ThemedComponent, useWindowSize } from '@docusaurus/theme-common';
+import { useNavbarMobileSidebar } from '@docusaurus/theme-common/internal';
 import {
     FaBrain,
     FaCode,
@@ -103,24 +104,36 @@ const groups: ViewpointGroup[] = [
     },
 ];
 
-function ViewpointCard({ tile, baseUrl }: { tile: Tile; baseUrl: string }): JSX.Element {
+function ViewpointCard({ tile, baseUrl, onClick }: {
+    tile: Tile;
+    baseUrl: string;
+    onClick: React.MouseEventHandler<HTMLAnchorElement>;
+}): JSX.Element {
     const { withBaseUrl } = useBaseUrlUtils();
+    const { logo } = tile;
 
     return (
         <Link
             to={`${baseUrl}${tile.query}`}
             className={`${styles.card} ${tile.highlighted ? styles.highlighted : ''}`}
+            onClick={onClick}
         >
-            {tile.logo ? (
+            {logo ? (
                 <div className={styles.cardLogo}>
-                    <ThemedImage
-                        alt={`${tile.title} logo`}
-                        className={styles.logoImg}
-                        sources={{
-                            light: withBaseUrl(`/img/landingPage/${tile.logo.light}`),
-                            dark: withBaseUrl(`/img/landingPage/${tile.logo.dark ?? tile.logo.light}`),
-                        }}
-                    />
+                    {/* Theme the wrapper so markdown image styles cannot reveal the inactive logo. */}
+                    <ThemedComponent>
+                        {({ theme, className }) => (
+                            <span className={className}>
+                                <img
+                                    alt={`${tile.title} logo`}
+                                    className={styles.logoImg}
+                                    src={withBaseUrl(`/img/landingPage/${
+                                        theme === 'dark' ? logo.dark ?? logo.light : logo.light
+                                    }`)}
+                                />
+                            </span>
+                        )}
+                    </ThemedComponent>
                 </div>
             ) : (
                 <div className={styles.cardIcon}>{tile.icon}</div>
@@ -137,6 +150,20 @@ function ViewpointCard({ tile, baseUrl }: { tile: Tile; baseUrl: string }): JSX.
 
 export default function ViewpointTiles(): JSX.Element {
     const baseUrl = useBaseUrl('/docs/ref-arch');
+    const windowSize = useWindowSize();
+    const mobileSidebar = useNavbarMobileSidebar();
+
+    const handleViewpointClick: React.MouseEventHandler<HTMLAnchorElement> = (event) => {
+        if (
+            windowSize === 'mobile' &&
+            !mobileSidebar.shown &&
+            !event.defaultPrevented &&
+            event.button === 0 &&
+            !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey
+        ) {
+            mobileSidebar.toggle();
+        }
+    };
 
     return (
         <div className={styles.viewpoints}>
@@ -146,7 +173,12 @@ export default function ViewpointTiles(): JSX.Element {
                     {group.subtitle && <p className={styles.groupSubtitle}>{group.subtitle}</p>}
                     <div className={styles.grid}>
                         {group.tiles.map((tile) => (
-                            <ViewpointCard key={tile.query} tile={tile} baseUrl={baseUrl} />
+                            <ViewpointCard
+                                key={tile.query}
+                                tile={tile}
+                                baseUrl={baseUrl}
+                                onClick={handleViewpointClick}
+                            />
                         ))}
                     </div>
                 </section>

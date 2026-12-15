@@ -3,7 +3,9 @@ import clsx from 'clsx';
 import DocSidebar from '@theme-original/DocSidebar';
 import DocSidebarItems from '@theme-original/DocSidebarItems';
 import { NavbarSecondaryMenuFiller, useWindowSize, useThemeConfig } from '@docusaurus/theme-common';
+import { useNavbarMobileSidebar } from '@docusaurus/theme-common/internal';
 import { useDocsSidebar } from '@docusaurus/plugin-content-docs/client';
+import type { PropSidebarItem } from '@docusaurus/plugin-content-docs';
 import CollapsibleFilterBar from '@site/src/components/FilterBar/CollapsibleFilterBar';
 import CollapseButton from '@theme/DocSidebar/Desktop/CollapseButton';
 import styles from './styles.module.css';
@@ -162,16 +164,23 @@ function FilteredMobileSidebarView({ sidebar, path, onItemClick }) {
 }
 
 function DocSidebarMobileSecondaryMenu({ shouldShowFilters, ...props }) {
+  const mobileSidebar = useNavbarMobileSidebar();
+  const handleItemClick = (item: PropSidebarItem) => {
+    if (mobileSidebar.shown && (item.type === 'link' || (item.type === 'category' && item.href))) {
+      mobileSidebar.toggle();
+    }
+  };
+
   return (
     <ul>
       {shouldShowFilters ? (
         <FilteredMobileSidebarView
           sidebar={props.sidebar}
           path={props.path}
-          onItemClick={props.toggleSidebar}
+          onItemClick={handleItemClick}
         />
       ) : (
-        <DocSidebarItems items={props.sidebar} activePath={props.path} onItemClick={props.toggleSidebar} />
+        <DocSidebarItems items={props.sidebar} activePath={props.path} onItemClick={handleItemClick} />
       )}
     </ul>
   );
