@@ -8,6 +8,7 @@ import { useDocsSidebar } from '@docusaurus/plugin-content-docs/client';
 import type { PropSidebarItem } from '@docusaurus/plugin-content-docs';
 import CollapsibleFilterBar from '@site/src/components/FilterBar/CollapsibleFilterBar';
 import CollapseButton from '@theme/DocSidebar/Desktop/CollapseButton';
+import { shouldCloseMobileDrawerOnItemClick } from './mobileDrawer';
 import styles from './styles.module.css';
 import { useSidebarFilterStore } from '@site/src/store/sidebar-store';
 import useGlobalData from '@docusaurus/useGlobalData';
@@ -166,7 +167,7 @@ function FilteredMobileSidebarView({ sidebar, path, onItemClick }) {
 function DocSidebarMobileSecondaryMenu({ shouldShowFilters, ...props }) {
   const mobileSidebar = useNavbarMobileSidebar();
   const handleItemClick = (item: PropSidebarItem) => {
-    if (mobileSidebar.shown && (item.type === 'link' || (item.type === 'category' && item.href))) {
+    if (shouldCloseMobileDrawerOnItemClick(item, mobileSidebar.shown)) {
       mobileSidebar.toggle();
     }
   };
