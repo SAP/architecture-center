@@ -9,6 +9,7 @@ import {
     domainIcons,
     highlightedDomains,
     partnerLogos,
+    domainCardDescription,
     type Logo,
 } from '@site/src/constant/domainPresentation';
 import styles from './index.module.css';
@@ -38,9 +39,8 @@ const groups: ViewpointGroup[] = [
         subtitle: 'Explore architectures for different technology domains',
         tiles: techDomain.map((d) => ({
             title: d.title,
-            // Title sits mid-sentence (not at the end) so abbreviated names like
-            // "Application Dev. & Automation" don't read as a trailing-period cut-off.
-            description: `Reference architectures and best practices for the ${d.title} domain.`,
+            // Identical to the homepage domain cards (shared helper) for consistent copy.
+            description: domainCardDescription(d.title),
             query: `?expanded=${d.id}`,
             icon: domainIcons[d.id] ?? <FaCode />,
             highlighted: highlightedDomains.has(d.id),
