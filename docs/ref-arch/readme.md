@@ -2,7 +2,7 @@
 id: 37afa8
 slug: /ref-arch
 sidebar_position: 1
-title: SAP Reference Architectures - Building Blocks for Success
+title: SAP Reference Architectures
 description: "Proven, standardized SAP reference architectures for building efficient, scalable, secure enterprise solutions on the SAP Business AI Platform."
 keywords:
   - sap
