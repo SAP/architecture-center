@@ -40,6 +40,7 @@ import {
   createTableNode,
   createTableRowNode,
   createTableCellNode,
+  cloneNodeTree,
   insertNode,
   removeNode,
   updateNode,
@@ -3783,26 +3784,8 @@ export class EditorCore {
     newRow.parent = tableKey;
 
     (sourceRow as any).children.forEach((cellKey: string) => {
-      const sourceCell = this.state.nodeMap.get(cellKey);
-      if (!sourceCell || sourceCell.type !== 'tablecell') return;
-
-      // Get text content from source cell
-      let textContent = '';
-      (sourceCell as any).children.forEach((childKey: string) => {
-        const child = this.state.nodeMap.get(childKey);
-        if (child && child.type === 'text') {
-          textContent += (child as any).text;
-        }
-      });
-
-      const textNode = createTextNode(textContent, {});
-      const cellNode = createTableCellNode([textNode.key], false);
-      textNode.parent = cellNode.key;
-      cellNode.parent = newRow.key;
-
-      this.state.nodeMap.set(textNode.key, textNode);
-      this.state.nodeMap.set(cellNode.key, cellNode);
-      newRow.children.push(cellNode.key);
+      const cellNodeKey = this.cloneTableCell(cellKey, newRow.key);
+      if (cellNodeKey) newRow.children.push(cellNodeKey);
     });
 
     this.state.nodeMap.set(newRow.key, newRow);
@@ -3821,30 +3804,19 @@ export class EditorCore {
       const row = this.state.nodeMap.get(rowKey);
       if (!row || row.type !== 'tablerow') return;
 
-      const sourceCellKey = (row as any).children[colIndex];
-      const sourceCell = this.state.nodeMap.get(sourceCellKey);
-      if (!sourceCell || sourceCell.type !== 'tablecell') return;
-
-      // Get text content from source cell
-      let textContent = '';
-      (sourceCell as any).children.forEach((childKey: string) => {
-        const child = this.state.nodeMap.get(childKey);
-        if (child && child.type === 'text') {
-          textContent += (child as any).text;
-        }
-      });
-
-      const textNode = createTextNode(textContent, {});
-      const cellNode = createTableCellNode([textNode.key], false);
-      textNode.parent = cellNode.key;
-      cellNode.parent = rowKey;
-
-      this.state.nodeMap.set(textNode.key, textNode);
-      this.state.nodeMap.set(cellNode.key, cellNode);
-      (row as any).children.splice(colIndex + 1, 0, cellNode.key);
+      const cellNodeKey = this.cloneTableCell((row as any).children[colIndex], rowKey);
+      if (cellNodeKey) (row as any).children.splice(colIndex + 1, 0, cellNodeKey);
     });
 
     this.render();
+  }
+
+  // Copies a table cell with everything inside it (formatted text, links), so
+  // a duplicated row or column shows the same content as the original.
+  private cloneTableCell(cellKey: string, parentKey: string): string | null {
+    const sourceCell = this.state.nodeMap.get(cellKey);
+    if (!sourceCell || sourceCell.type !== 'tablecell') return null;
+    return cloneNodeTree(this.state, cellKey, parentKey);
   }
 
   private isVoidNode(node: EditorNode): boolean {
