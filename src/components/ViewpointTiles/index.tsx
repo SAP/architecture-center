@@ -1,5 +1,6 @@
-import React, { JSX } from 'react';
+import React, { JSX, useEffect, useRef } from 'react';
 import Link from '@docusaurus/Link';
+import { useLocation } from '@docusaurus/router';
 import { useBaseUrlUtils } from '@docusaurus/useBaseUrl';
 import { ThemedComponent, useWindowSize } from '@docusaurus/theme-common';
 import { useNavbarMobileSidebar } from '@docusaurus/theme-common/internal';
@@ -51,7 +52,9 @@ const groups: ViewpointGroup[] = [
         subtitle: 'Innovating with trusted technology partners',
         tiles: techPartners.map((p) => ({
             title: p.title,
-            description: `Reference architectures built together with ${p.title}.`,
+            // Same "Explore architectures and best practices for X" pattern as the
+            // domain cards; partner names keep their brand casing (proper nouns).
+            description: `Explore architectures and best practices for ${p.title}`,
             query: `?partners=${p.id}`,
             logo: partnerLogos[p.id],
             // Fallback glyph if a partner has no logo asset, so the tile is never empty.
@@ -63,13 +66,13 @@ const groups: ViewpointGroup[] = [
         tiles: [
             {
                 title: 'Community Content',
-                description: 'Architectures contributed by the SAP Architecture Center community.',
+                description: 'Explore architectures contributed by the SAP Architecture Center community',
                 query: '?communityContent=true',
                 icon: <FaUsers />,
             },
             {
                 title: 'Archived Documents',
-                description: 'Reference architectures that have been retired or superseded.',
+                description: 'Explore reference architectures that have been retired or superseded',
                 query: '?archive=true',
                 icon: <FaArchive />,
             },
@@ -129,6 +132,65 @@ function ViewpointCard({ tile, onClick }: {
 export default function ViewpointTiles(): JSX.Element {
     const windowSize = useWindowSize();
     const mobileSidebar = useNavbarMobileSidebar();
+    const location = useLocation();
+    const drawerFocusRequest = useRef<{
+        trigger: HTMLAnchorElement;
+        destination: URL;
+        focused: boolean;
+    } | null>(null);
+
+    useEffect(() => {
+        const request = drawerFocusRequest.current;
+        if (!request) return;
+
+        if (!mobileSidebar.shown) {
+            if (request.focused && request.trigger.isConnected) {
+                request.trigger.focus({ preventScroll: true });
+            }
+            drawerFocusRequest.current = null;
+            return;
+        }
+
+        if (
+            request.focused ||
+            location.pathname !== request.destination.pathname ||
+            location.search !== request.destination.search
+        ) return;
+
+        // Docusaurus can replace the menu while applying filters. Wait for a
+        // focusable results region and follow replacement until focus settles.
+        let focusedResults: HTMLElement | null = null;
+        let frame: number | undefined;
+        const focusResults = () => {
+            frame = undefined;
+            const results = document.querySelector<HTMLElement>('[data-viewpoint-results]');
+            if (!results || results.closest('[inert]')) return;
+            if (request.focused && (
+                focusedResults?.isConnected || document.activeElement !== document.body
+            )) return;
+
+            results.focus();
+            if (document.activeElement === results) {
+                request.focused = true;
+                focusedResults = results;
+            }
+        };
+        const scheduleFocus = () => {
+            if (frame === undefined) frame = window.requestAnimationFrame(focusResults);
+        };
+        const observer = new MutationObserver(scheduleFocus);
+        observer.observe(document.body, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ['inert', 'class'],
+        });
+        scheduleFocus();
+        return () => {
+            observer.disconnect();
+            if (frame !== undefined) window.cancelAnimationFrame(frame);
+        };
+    }, [mobileSidebar.shown, location.pathname, location.search]);
 
     const handleViewpointClick: React.MouseEventHandler<HTMLAnchorElement> = (event) => {
         if (
@@ -138,6 +200,11 @@ export default function ViewpointTiles(): JSX.Element {
             event.button === 0 &&
             !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey
         ) {
+            drawerFocusRequest.current = {
+                trigger: event.currentTarget,
+                destination: new URL(event.currentTarget.href),
+                focused: false,
+            };
             mobileSidebar.toggle();
         }
     };

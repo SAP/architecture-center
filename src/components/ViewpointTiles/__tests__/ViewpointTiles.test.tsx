@@ -1,6 +1,6 @@
 /// <reference types="@testing-library/jest-dom" />
 import React, { useState } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import ViewpointTiles from '..';
 
@@ -36,6 +36,10 @@ jest.mock('@docusaurus/useBaseUrl', () => ({
     useBaseUrlUtils: () => ({ withBaseUrl: (path: string) => `/preview${path}` }),
 }));
 
+jest.mock('@docusaurus/router', () => ({
+    useLocation: () => ({ pathname: window.location.pathname, search: window.location.search }),
+}), { virtual: true });
+
 jest.mock('@docusaurus/theme-common', () => ({
     useWindowSize: () => mockWindowSize,
     ThemedComponent: ({ children }: {
@@ -58,10 +62,17 @@ const { MockSidebarProvider } = jest.requireMock('@docusaurus/theme-common/inter
 
 function NavigationHarness({ initiallyShown = false }: { initiallyShown?: boolean }) {
     const [shown, setShown] = useState(initiallyShown);
+    const [menuVersion, setMenuVersion] = useState(0);
     return (
         <MockSidebarProvider value={{ shown, toggle: () => setShown((previous) => !previous) }}>
             <ViewpointTiles />
-            {shown && <nav aria-label="Reference architectures navigation">Filtered architectures</nav>}
+            {shown && (
+                <nav key={menuVersion} aria-label="Reference architectures navigation" data-viewpoint-results tabIndex={-1}>
+                    <a href="/preview/docs/ref-arch/a22904">Matching architecture</a>
+                    <button onClick={() => setShown(false)}>Close results</button>
+                    <button onClick={() => setMenuVersion((version) => version + 1)}>Refresh results</button>
+                </nav>
+            )}
         </MockSidebarProvider>
     );
 }
@@ -101,6 +112,36 @@ describe('ViewpointTiles navigation', () => {
 
         expect(screen.getByRole('navigation')).toBeVisible();
         expect(window.location.search).toBe('?expanded=ai');
+        await waitFor(() => expect(screen.getByRole('navigation')).toHaveFocus());
+
+        await user.tab();
+        expect(screen.getByRole('link', { name: 'Matching architecture' })).toHaveFocus();
+    });
+
+    it('returns focus to the originating tile when the results drawer closes', async () => {
+        const user = userEvent.setup();
+        render(<NavigationHarness />);
+        const tile = screen.getByRole('link', { name: /Amazon Web Services/ });
+
+        await user.click(tile);
+        await waitFor(() => expect(screen.getByRole('navigation')).toHaveFocus());
+        await user.click(screen.getByRole('button', { name: 'Close results' }));
+
+        expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+        expect(tile).toHaveFocus();
+    });
+
+    it('keeps focus in results when navigation replaces the menu', async () => {
+        const user = userEvent.setup();
+        render(<NavigationHarness />);
+
+        await user.click(screen.getByRole('link', { name: /AI & Machine Learning/ }));
+        await waitFor(() => expect(screen.getByRole('navigation')).toHaveFocus());
+        const previousMenu = screen.getByRole('navigation');
+        await user.click(screen.getByRole('button', { name: 'Refresh results' }));
+
+        expect(previousMenu).not.toBeInTheDocument();
+        await waitFor(() => expect(screen.getByRole('navigation')).toHaveFocus());
     });
 
     it('keeps the mobile drawer closed when selecting a tile on desktop', async () => {

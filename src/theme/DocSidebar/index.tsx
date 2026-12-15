@@ -151,7 +151,12 @@ function FilteredMobileSidebarView({ sidebar, path, onItemClick }) {
         showRecentlyUpdated={showRecentlyUpdated}
         onRecentlyUpdatedChange={handleRecentlyUpdatedChange}
       />
-      <nav className={styles.domainSidebarMobile}>
+      <nav
+        className={styles.domainSidebarMobile}
+        aria-label="Reference architectures"
+        data-viewpoint-results
+        tabIndex={-1}
+      >
         <DocSidebarItems
           items={domainCategories}
           activePath={path}
