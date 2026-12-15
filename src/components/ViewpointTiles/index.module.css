@@ -53,7 +53,10 @@
         box-shadow 0.4s ease,
         border-color 0.4s ease;
     cursor: pointer;
-    min-height: 220px;
+    /* Fixed height so every card is identical across all groups/rows (groups have
+       5, 7 and 2 tiles, so min-height alone would leave ragged row heights).
+       The description below is clamped so long copy can't overflow into the link. */
+    height: 310px;
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
     overflow: hidden;
     position: relative;
@@ -186,6 +189,13 @@
     line-height: 1.55;
     margin: 0 0 auto 0;
     flex: 1;
+    /* Cap the copy so a long description can't push the "View" link out of the
+       fixed-height card; extra lines truncate with an ellipsis. */
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+    overflow: hidden;
 }
 
 [data-theme='dark'] .cardDescription {
