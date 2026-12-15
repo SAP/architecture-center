@@ -159,20 +159,16 @@ export default function ViewpointTiles(): JSX.Element {
 
         // Docusaurus can replace the menu while applying filters. Wait for a
         // focusable results region and follow replacement until focus settles.
-        let focusedResults: HTMLElement | null = null;
         let frame: number | undefined;
         const focusResults = () => {
             frame = undefined;
             const results = document.querySelector<HTMLElement>('[data-viewpoint-results]');
             if (!results || results.closest('[inert]')) return;
-            if (request.focused && (
-                focusedResults?.isConnected || document.activeElement !== document.body
-            )) return;
+            if (request.focused && document.activeElement !== document.body) return;
 
             results.focus();
             if (document.activeElement === results) {
                 request.focused = true;
-                focusedResults = results;
             }
         };
         const scheduleFocus = () => {
