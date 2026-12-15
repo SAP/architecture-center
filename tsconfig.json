@@ -2,7 +2,7 @@
     "extends": "@docusaurus/tsconfig",
     "compilerOptions": {
         "jsx": "react",
-        "ignoreDeprecations": "6.0",
+        "ignoreDeprecations": "5.0",
         "baseUrl": ".",
         "strict": true,
         "noImplicitAny": true,
