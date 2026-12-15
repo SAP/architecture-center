@@ -1,49 +1,17 @@
 import React, { JSX } from 'react';
 import Link from '@docusaurus/Link';
-import useBaseUrl, { useBaseUrlUtils } from '@docusaurus/useBaseUrl';
+import { useBaseUrlUtils } from '@docusaurus/useBaseUrl';
 import { ThemedComponent, useWindowSize } from '@docusaurus/theme-common';
 import { useNavbarMobileSidebar } from '@docusaurus/theme-common/internal';
-import {
-    FaBrain,
-    FaCode,
-    FaDatabase,
-    FaNetworkWired,
-    FaShieldAlt,
-    FaUsers,
-    FaArchive,
-} from 'react-icons/fa';
+import { FaCode, FaHandshake, FaUsers, FaArchive } from 'react-icons/fa';
 import { techDomain, techPartners } from '@site/src/constant/constants';
+import {
+    domainIcons,
+    highlightedDomains,
+    partnerLogos,
+    type Logo,
+} from '@site/src/constant/domainPresentation';
 import styles from './index.module.css';
-
-// Icons for the Technology Domain tiles, keyed by the domain id used across the
-// site (same mapping the homepage domain cards use).
-const domainIcons: Record<string, JSX.Element> = {
-    ai: <FaBrain />,
-    appdev: <FaCode />,
-    data: <FaDatabase />,
-    integration: <FaNetworkWired />,
-    opsec: <FaShieldAlt />,
-};
-
-// Domains that get the accent gradient treatment on the homepage; mirrored here.
-const highlightedDomains = new Set(['ai', 'data']);
-
-// Partner logos (files under static/img/landingPage), keyed by partner id, with
-// light/dark variants matching the homepage. `dark` falls back to `light` when a
-// partner only ships a single logo.
-interface Logo {
-    light: string;
-    dark?: string;
-}
-const partnerLogos: Record<string, Logo> = {
-    aws: { light: 'AC_amazon_logo_light.webp', dark: 'AC_amazon_logo_dark.webp' },
-    databricks: { light: 'AC_databricks_logo_light.webp', dark: 'AC_databricks_logo_dark.webp' },
-    gcp: { light: 'AC_google_logo.webp' },
-    ibm: { light: 'AC_ibm_logo.webp' },
-    azure: { light: 'AC_microsoft_logo.webp' },
-    nvidia: { light: 'AC_nvidia_logo_light.webp', dark: 'AC_nvidia_logo_dark.webp' },
-    snowflake: { light: 'AC_snowflake_logo_light.webp', dark: 'AC_snowflake_logo_dark.webp' },
-};
 
 interface Tile {
     title: string;
@@ -51,7 +19,8 @@ interface Tile {
     // Query string (including leading "?") appended to the /docs/ref-arch path.
     // Each one activates an existing sidebar filter.
     query: string;
-    // A tile shows either a glyph icon or a (theme-aware) logo.
+    // A tile shows a (theme-aware) logo when one is available, otherwise the
+    // glyph icon as a fallback, so a missing logo never renders an empty box.
     icon?: JSX.Element;
     logo?: Logo;
     highlighted?: boolean;
@@ -83,6 +52,8 @@ const groups: ViewpointGroup[] = [
             description: `Reference architectures built together with ${p.title}.`,
             query: `?partners=${p.id}`,
             logo: partnerLogos[p.id],
+            // Fallback glyph if a partner has no logo asset, so the tile is never empty.
+            icon: <FaHandshake />,
         })),
     },
     {
@@ -104,9 +75,8 @@ const groups: ViewpointGroup[] = [
     },
 ];
 
-function ViewpointCard({ tile, baseUrl, onClick }: {
+function ViewpointCard({ tile, onClick }: {
     tile: Tile;
-    baseUrl: string;
     onClick: React.MouseEventHandler<HTMLAnchorElement>;
 }): JSX.Element {
     const { withBaseUrl } = useBaseUrlUtils();
@@ -114,8 +84,9 @@ function ViewpointCard({ tile, baseUrl, onClick }: {
 
     return (
         <Link
-            to={`${baseUrl}${tile.query}`}
+            to={withBaseUrl(`/docs/ref-arch${tile.query}`)}
             className={`${styles.card} ${tile.highlighted ? styles.highlighted : ''}`}
+            aria-label={tile.title}
             onClick={onClick}
         >
             {logo ? (
@@ -124,8 +95,9 @@ function ViewpointCard({ tile, baseUrl, onClick }: {
                     <ThemedComponent>
                         {({ theme, className }) => (
                             <span className={className}>
+                                {/* Decorative: the title conveys the partner, so the logo is not re-announced. */}
                                 <img
-                                    alt={`${tile.title} logo`}
+                                    alt=""
                                     className={styles.logoImg}
                                     src={withBaseUrl(`/img/landingPage/${
                                         theme === 'dark' ? logo.dark ?? logo.light : logo.light
@@ -136,12 +108,12 @@ function ViewpointCard({ tile, baseUrl, onClick }: {
                     </ThemedComponent>
                 </div>
             ) : (
-                <div className={styles.cardIcon}>{tile.icon}</div>
+                <div className={styles.cardIcon} aria-hidden="true">{tile.icon}</div>
             )}
             <h3 className={styles.cardTitle}>{tile.title}</h3>
             <p className={styles.cardDescription}>{tile.description}</p>
-            <span className={styles.viewLink}>
-                <span className={styles.viewLinkText}>View architectures</span>
+            <span className={styles.viewLink} aria-hidden="true">
+                <span className={styles.viewLinkText}>View Architectures</span>
                 <span className={styles.viewLinkArrow}>→</span>
             </span>
         </Link>
@@ -149,7 +121,6 @@ function ViewpointCard({ tile, baseUrl, onClick }: {
 }
 
 export default function ViewpointTiles(): JSX.Element {
-    const baseUrl = useBaseUrl('/docs/ref-arch');
     const windowSize = useWindowSize();
     const mobileSidebar = useNavbarMobileSidebar();
 
@@ -176,7 +147,6 @@ export default function ViewpointTiles(): JSX.Element {
                             <ViewpointCard
                                 key={tile.query}
                                 tile={tile}
-                                baseUrl={baseUrl}
                                 onClick={handleViewpointClick}
                             />
                         ))}
