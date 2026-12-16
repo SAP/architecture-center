@@ -374,8 +374,8 @@ export interface NodeInsertEntry {
 // a later in-place edit (e.g. another table op within the flush window) would
 // retroactively mutate an already-queued operation and desync peers.
 export function toInsertPayload(node: EditorNode): Record<string, unknown> {
-  const { parent: _parent, ...rest } = node;
-  const payload = rest as Record<string, unknown>;
+  const payload: Record<string, unknown> = { ...node };
+  delete payload.parent;
   if (isElementNode(node)) {
     payload.children = [...node.children];
   }

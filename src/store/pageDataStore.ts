@@ -347,7 +347,8 @@ export const usePageDataStore = create<PageDataState>()(
                                 ...remoteDoc,
                                 title: localDoc.title,
                                 description: localDoc.description,
-                                editorState: localDoc.editorState,
+                                // A metadata-only cache has no local body to recover.
+                                editorState: localDoc.editorState ?? remoteDoc.editorState,
                                 _synced: false,
                                 keywords: localDoc.keywords,
                                 spotlightImage: localDoc.spotlightImage,

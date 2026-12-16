@@ -3498,22 +3498,19 @@ export class EditorCore {
 
     // Log operations for delta sync
     if (this.opLogger) {
-      const { parent: _rp, ...rowWithoutParent } = rowNode;
-      this.opLogger.logNodeInsert(rowNode.key, tableKey, rowIndex, rowWithoutParent);
+      this.opLogger.logNodeInsert(rowNode.key, tableKey, rowIndex, toInsertPayload(rowNode));
 
       // Log all cells and text nodes
       rowNode.children.forEach((cellKey: string, cellIndex: number) => {
         const cellNode = this.state.nodeMap.get(cellKey);
         if (cellNode) {
-          const { parent: _cp, ...cellWithoutParent } = cellNode;
-          this.opLogger!.logNodeInsert(cellKey, rowNode.key, cellIndex, cellWithoutParent);
+          this.opLogger!.logNodeInsert(cellKey, rowNode.key, cellIndex, toInsertPayload(cellNode));
 
           const cellChildren = (cellNode as any).children || [];
           cellChildren.forEach((textKey: string, textIndex: number) => {
             const textNode = this.state.nodeMap.get(textKey);
             if (textNode) {
-              const { parent: _tp, ...textWithoutParent } = textNode;
-              this.opLogger!.logNodeInsert(textKey, cellKey, textIndex, textWithoutParent);
+              this.opLogger!.logNodeInsert(textKey, cellKey, textIndex, toInsertPayload(textNode));
             }
           });
         }
@@ -3555,13 +3552,11 @@ export class EditorCore {
       insertedCells.forEach(({ cellKey, textKey, rowKey, colIndex }) => {
         const cellNode = this.state.nodeMap.get(cellKey);
         if (cellNode) {
-          const { parent: _cp, ...cellWithoutParent } = cellNode;
-          this.opLogger!.logNodeInsert(cellKey, rowKey, colIndex, cellWithoutParent);
+          this.opLogger!.logNodeInsert(cellKey, rowKey, colIndex, toInsertPayload(cellNode));
         }
         const textNode = this.state.nodeMap.get(textKey);
         if (textNode) {
-          const { parent: _tp, ...textWithoutParent } = textNode;
-          this.opLogger!.logNodeInsert(textKey, cellKey, 0, textWithoutParent);
+          this.opLogger!.logNodeInsert(textKey, cellKey, 0, toInsertPayload(textNode));
         }
       });
     }

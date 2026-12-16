@@ -25,16 +25,18 @@ const PageTabs: React.FC<PageTabsProps> = ({ onAddNew }) => {
     // which changes on every editor keystroke and would re-expand a section the user
     // just collapsed.
     const activeDoc = documents.find((d) => d.id === activeDocumentId);
+    const activeDocId = activeDoc?.id;
+    const activeIsArticle = activeDoc?.isArticle;
     useEffect(() => {
-        if (!activeDocumentId || !activeDoc) return;
-        if (activeDoc.isArticle) {
+        if (!activeDocId) return;
+        if (activeIsArticle) {
             _articleExpanded = true;
             setArticleExpanded(true);
         } else {
             _raExpanded = true;
             setRaExpanded(true);
         }
-    }, [activeDocumentId, activeDoc?.isArticle]);
+    }, [activeDocId, activeIsArticle]);
 
     const renderDocumentTree = (doc: Document) => {
         const children = documents.filter((child) => child.parentId === doc.id);
