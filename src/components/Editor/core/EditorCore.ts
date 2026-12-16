@@ -42,6 +42,8 @@ import {
   createTableCellNode,
   cloneNodeTree,
   getSubtreeInsertEntries,
+  toInsertPayload,
+  moveChild,
   insertNode,
   removeNode,
   updateNode,
@@ -3599,22 +3601,19 @@ export class EditorCore {
 
     // Log operation for delta sync
     if (this.opLogger) {
-      const { parent: _parent, ...rowWithoutParent } = rowNode;
-      this.opLogger.logNodeInsert(rowNode.key, tableKey, atIndex, rowWithoutParent);
+      this.opLogger.logNodeInsert(rowNode.key, tableKey, atIndex, toInsertPayload(rowNode));
 
       // Log all cells and text nodes within the row
       rowNode.children.forEach((cellKey: string, cellIndex: number) => {
         const cellNode = this.state.nodeMap.get(cellKey);
         if (cellNode) {
-          const { parent: _cp, ...cellWithoutParent } = cellNode;
-          this.opLogger!.logNodeInsert(cellKey, rowNode.key, cellIndex, cellWithoutParent);
+          this.opLogger!.logNodeInsert(cellKey, rowNode.key, cellIndex, toInsertPayload(cellNode));
 
           const cellChildren = (cellNode as any).children || [];
           cellChildren.forEach((textKey: string, textIndex: number) => {
             const textNode = this.state.nodeMap.get(textKey);
             if (textNode) {
-              const { parent: _tp, ...textWithoutParent } = textNode;
-              this.opLogger!.logNodeInsert(textKey, cellKey, textIndex, textWithoutParent);
+              this.opLogger!.logNodeInsert(textKey, cellKey, textIndex, toInsertPayload(textNode));
             }
           });
         }
@@ -3668,13 +3667,11 @@ export class EditorCore {
       insertedCells.forEach(({ cellKey, textKey, rowKey }) => {
         const cell = this.state.nodeMap.get(cellKey);
         if (cell) {
-          const { parent: _parent, ...cellWithoutParent } = cell;
-          this.opLogger!.logNodeInsert(cellKey, rowKey, atIndex, cellWithoutParent);
+          this.opLogger!.logNodeInsert(cellKey, rowKey, atIndex, toInsertPayload(cell));
         }
         const text = this.state.nodeMap.get(textKey);
         if (text) {
-          const { parent: _tp, ...textWithoutParent } = text;
-          this.opLogger!.logNodeInsert(textKey, cellKey, 0, textWithoutParent);
+          this.opLogger!.logNodeInsert(textKey, cellKey, 0, toInsertPayload(text));
         }
       });
     }
@@ -3765,12 +3762,11 @@ export class EditorCore {
     this.history.push(this.state, this.selection);
 
     const rows = (table as any).children;
-    const [removed] = rows.splice(fromIndex, 1);
-    rows.splice(toIndex, 0, removed);
+    const moved = moveChild(rows, fromIndex, toIndex, tableKey);
 
     // Log operation for delta sync
-    if (this.opLogger) {
-      this.opLogger.logNodeMove(removed, tableKey, toIndex);
+    if (moved && this.opLogger) {
+      this.opLogger.logNodeMove(moved.nodeKey, moved.newParentKey, moved.newIndex);
     }
 
     this.render();
@@ -3788,12 +3784,11 @@ export class EditorCore {
       if (!row || row.type !== 'tablerow') return;
 
       const cells = (row as any).children;
-      const [removed] = cells.splice(fromIndex, 1);
-      cells.splice(toIndex, 0, removed);
+      const moved = moveChild(cells, fromIndex, toIndex, rowKey);
 
       // Log operation for delta sync
-      if (this.opLogger) {
-        this.opLogger.logNodeMove(removed, rowKey, toIndex);
+      if (moved && this.opLogger) {
+        this.opLogger.logNodeMove(moved.nodeKey, moved.newParentKey, moved.newIndex);
       }
     });
 

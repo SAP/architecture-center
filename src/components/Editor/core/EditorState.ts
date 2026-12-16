@@ -368,6 +368,20 @@ export interface NodeInsertEntry {
   node: Record<string, unknown>;
 }
 
+// Builds the node payload for an INSERT_NODE operation: drops the `parent`
+// back-reference and snapshots the `children` array. The snapshot matters
+// because operations are buffered and flushed on a debounce, so without a copy
+// a later in-place edit (e.g. another table op within the flush window) would
+// retroactively mutate an already-queued operation and desync peers.
+export function toInsertPayload(node: EditorNode): Record<string, unknown> {
+  const { parent: _parent, ...rest } = node;
+  const payload = rest as Record<string, unknown>;
+  if (isElementNode(node)) {
+    payload.children = [...node.children];
+  }
+  return payload;
+}
+
 export function getSubtreeInsertEntries(
   state: EditorState,
   key: string,
@@ -377,15 +391,37 @@ export function getSubtreeInsertEntries(
   const node = getNode(state, key);
   if (!node) return [];
 
-  const nodeWithoutParent: Record<string, unknown> = { ...node };
-  delete nodeWithoutParent.parent;
-  const entries: NodeInsertEntry[] = [{ nodeKey: key, parentKey, index, node: nodeWithoutParent }];
+  const entries: NodeInsertEntry[] = [{ nodeKey: key, parentKey, index, node: toInsertPayload(node) }];
   if (isElementNode(node)) {
     node.children.forEach((childKey, childIndex) => {
       entries.push(...getSubtreeInsertEntries(state, childKey, key, childIndex));
     });
   }
   return entries;
+}
+
+export interface NodeMoveEntry {
+  nodeKey: string;
+  newParentKey: string;
+  newIndex: number;
+}
+
+// Moves the child at `fromIndex` to `toIndex` within `children`, mutating the
+// array in place, and returns the MOVE_NODE entry to log: the moved key and its
+// actual index afterwards (which matches the block-move convention of logging
+// the final, post-removal position). Returns null when there is nothing at
+// `fromIndex` — e.g. a ragged table row shorter than the column being moved —
+// so callers neither reorder the array nor log a phantom move with no node key.
+export function moveChild(
+  children: string[],
+  fromIndex: number,
+  toIndex: number,
+  newParentKey: string
+): NodeMoveEntry | null {
+  const [removed] = children.splice(fromIndex, 1);
+  if (removed === undefined) return null;
+  children.splice(toIndex, 0, removed);
+  return { nodeKey: removed, newParentKey, newIndex: children.indexOf(removed) };
 }
 
 // State mutation helpers (return new state)

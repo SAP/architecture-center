@@ -75,4 +75,20 @@ describe('getSubtreeInsertEntries', () => {
 
         expect(getSubtreeInsertEntries(state, 'missing', 'table_1', 0)).toEqual([]);
     });
+
+    it('snapshots each node\'s children so a later in-place edit cannot rewrite a queued op', () => {
+        const { state, row, cell } = buildRow();
+
+        const entries = getSubtreeInsertEntries(state, row.key, 'table_1', 0);
+        const rowEntry = entries.find((entry) => entry.nodeKey === row.key)!;
+        const cellEntry = entries.find((entry) => entry.nodeKey === cell.key)!;
+
+        // Mutate the live arrays the way a follow-up table op (within the flush
+        // debounce window) would — in place, on the same node objects.
+        (row.children as string[]).push('late_cell');
+        (cell.children as string[]).push('late_text');
+
+        expect(rowEntry.node.children).not.toContain('late_cell');
+        expect(cellEntry.node.children).not.toContain('late_text');
+    });
 });
