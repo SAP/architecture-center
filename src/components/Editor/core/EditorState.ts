@@ -563,3 +563,38 @@ export function deserializeState(json: string): EditorState | null {
     return null;
   }
 }
+
+// Saved column widths are stored by column position (TableNode.colWidths), so
+// they have to follow the columns when a column is inserted, deleted, moved or
+// duplicated. A width of 0 means "no saved width" (the column sizes itself).
+export type TableColumnChange =
+  | { type: 'insert'; index: number }
+  | { type: 'delete'; index: number }
+  | { type: 'move'; from: number; to: number }
+  | { type: 'duplicate'; index: number };
+
+export function updateColWidths(colWidths: number[] | undefined, change: TableColumnChange): number[] | undefined {
+  if (!colWidths || colWidths.length === 0) return colWidths;
+
+  const widths = [...colWidths];
+  switch (change.type) {
+    case 'insert':
+      if (change.index < widths.length) widths.splice(change.index, 0, 0);
+      break;
+    case 'delete':
+      if (change.index < widths.length) widths.splice(change.index, 1);
+      break;
+    case 'duplicate':
+      if (change.index < widths.length) widths.splice(change.index + 1, 0, widths[change.index]);
+      break;
+    case 'move': {
+      const last = Math.max(change.from, change.to);
+      if (Math.min(change.from, change.to) >= widths.length) break;
+      while (widths.length <= last) widths.push(0);
+      const [moved] = widths.splice(change.from, 1);
+      widths.splice(change.to, 0, moved);
+      break;
+    }
+  }
+  return widths;
+}
