@@ -116,5 +116,6 @@ describe('ArticleFormDialog keyboard upload', () => {
         expect(openPicker).not.toHaveBeenCalled();
         expect(screen.queryByAltText('Spotlight preview')).not.toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Upload a file' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Upload a file' })).toHaveFocus();
     });
 });

@@ -254,6 +254,29 @@ describe('article recovery', () => {
         expect(usePageDataStore.getState().syncError).toBe('Failed to sync document: ' + (status === 403 ? 'Forbidden' : 'Internal Server Error'));
     });
 
+    it.each([true, false])('ignores an old recovery failure after newer changes were saved (isArticle=%s)', async (isArticle) => {
+        let completeRecovery!: (value: Response) => void;
+        const recoveryResult = new Promise<Response>((resolve) => { completeRecovery = resolve; });
+        configureRecovery(article({ isArticle, editorState: localBody }), recoveryResult);
+        const recoveryImplementation = mockFetch.getMockImplementation()!;
+        let patchCount = 0;
+        mockFetch.mockImplementation(async (url, options) => {
+            if (options?.method === 'PATCH' && ++patchCount > 1) return response(null, 204);
+            return recoveryImplementation(url, options);
+        });
+
+        await usePageDataStore.getState().fetchDocuments();
+        usePageDataStore.getState().updateDocument('article-1', { title: 'Newer saved edit' });
+        await jest.advanceTimersByTimeAsync(2000);
+        expect(usePageDataStore.getState().documents[0]).toMatchObject({ title: 'Newer saved edit', _synced: true });
+
+        completeRecovery(response(null, 500));
+        await jest.advanceTimersByTimeAsync(0);
+
+        expect(usePageDataStore.getState().syncError).toBeNull();
+        expect(usePageDataStore.getState().documents[0]).toMatchObject({ title: 'Newer saved edit', _synced: true });
+    });
+
     it.each([true, false])('leaves newer edits unsaved when a debounced PATCH succeeds (isArticle=%s)', async (isArticle) => {
         let completePatch!: (value: Response) => void;
         const patchResult = new Promise<Response>((resolve) => { completePatch = resolve; });
@@ -267,6 +290,45 @@ describe('article recovery', () => {
         await jest.advanceTimersByTimeAsync(0);
 
         expect(usePageDataStore.getState().documents[0]).toMatchObject({ title: 'Newer edit', _synced: false });
+    });
+
+    it.each([true, false])('ignores an older autosave failure after a newer autosave succeeds (isArticle=%s)', async (isArticle) => {
+        let completeOldPatch!: (value: Response) => void;
+        const oldPatch = new Promise<Response>((resolve) => { completeOldPatch = resolve; });
+        configureRecovery(article({ isArticle, editorState: localBody }));
+        mockFetch.mockResolvedValueOnce(oldPatch).mockResolvedValueOnce(response(null, 204));
+
+        await usePageDataStore.getState().syncDocument('article-1');
+        await jest.advanceTimersByTimeAsync(2000);
+        usePageDataStore.getState().updateDocument('article-1', { title: 'Newer saved edit' });
+        await jest.advanceTimersByTimeAsync(2000);
+        expect(usePageDataStore.getState().documents[0]._synced).toBe(true);
+        completeOldPatch(response(null, 500));
+        await jest.advanceTimersByTimeAsync(0);
+
+        expect(usePageDataStore.getState().syncError).toBeNull();
+        expect(usePageDataStore.getState().documents[0]).toMatchObject({ title: 'Newer saved edit', _synced: true });
+    });
+
+    it.each([true, false])('retains a newer autosave failure when an older autosave succeeds (isArticle=%s)', async (isArticle) => {
+        let completeOldPatch!: (value: Response) => void;
+        const oldPatch = new Promise<Response>((resolve) => { completeOldPatch = resolve; });
+        configureRecovery(article({ isArticle, editorState: localBody }));
+        mockFetch.mockResolvedValueOnce(oldPatch).mockResolvedValueOnce(response(null, 500));
+
+        await usePageDataStore.getState().syncDocument('article-1');
+        await jest.advanceTimersByTimeAsync(2000);
+        usePageDataStore.getState().updateDocument('article-1', { title: 'Newer unsaved edit' });
+        await jest.advanceTimersByTimeAsync(2000);
+        const error = 'Failed to sync ' + (isArticle ? 'article' : 'document') + ': Internal Server Error';
+        expect(usePageDataStore.getState().syncError).toBe(error);
+        const timestamp = usePageDataStore.getState().lastSaveTimestamp;
+        completeOldPatch(response(null, 204));
+        await jest.advanceTimersByTimeAsync(0);
+
+        expect(usePageDataStore.getState().syncError).toBe(error);
+        expect(usePageDataStore.getState().lastSaveTimestamp).toBe(timestamp);
+        expect(usePageDataStore.getState().documents[0]).toMatchObject({ title: 'Newer unsaved edit', _synced: false });
     });
 
     it('loads a synced article from the server without sending a recovery PATCH', async () => {

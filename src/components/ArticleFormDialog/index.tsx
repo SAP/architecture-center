@@ -38,6 +38,8 @@ export default function ArticleFormDialog({
     const [keywordsInput, setKeywordsInput] = useState('');
     const [imagePreview, setImagePreview] = useState<string | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const uploadTriggerRef = useRef<HTMLDivElement>(null);
+    const focusUploadAfterRemoval = useRef(false);
 
     // Load author profile: localStorage → authors.yml (backend) → GitHub API
     useEffect(() => {
@@ -86,6 +88,12 @@ export default function ArticleFormDialog({
         }
     }, [initialData.keywords, initialData.spotlightImage]);
 
+    useEffect(() => {
+        if (!imagePreview && focusUploadAfterRemoval.current) {
+            uploadTriggerRef.current?.focus();
+            focusUploadAfterRemoval.current = false;
+        }
+    }, [imagePreview]);
 
     const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -100,6 +108,7 @@ export default function ArticleFormDialog({
     };
 
     const handleRemoveImage = () => {
+        focusUploadAfterRemoval.current = true;
         setImagePreview(null);
         onDataChange({ spotlightImage: undefined });
         if (fileInputRef.current) fileInputRef.current.value = '';
@@ -220,6 +229,7 @@ export default function ArticleFormDialog({
                         {!imagePreview ? (
                             <>
                                 <div
+                                    ref={uploadTriggerRef}
                                     role="button"
                                     tabIndex={0}
                                     aria-label="Upload a file"

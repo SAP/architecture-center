@@ -406,7 +406,11 @@ export const usePageDataStore = create<PageDataState>()(
                                 }));
                             }).catch(err => {
                                 console.error('[PageDataStore] Failed to sync local changes:', err);
-                                set({ syncError: err instanceof Error ? err.message : 'Failed to sync document' });
+                                // A newer save may already have recovered this document.
+                                // An older failed request must not replace its saved status.
+                                if (get().documents.some(d => d.id === doc.id && !d._synced)) {
+                                    set({ syncError: err instanceof Error ? err.message : 'Failed to sync document' });
+                                }
                             });
                         });
                     }
@@ -446,7 +450,9 @@ export const usePageDataStore = create<PageDataState>()(
                                 }));
                             }).catch(err => {
                                 console.error('[PageDataStore] Failed to sync local article changes:', err);
-                                set({ syncError: err instanceof Error ? err.message : 'Failed to sync article' });
+                                if (get().documents.some(d => d.id === doc.id && !d._synced)) {
+                                    set({ syncError: err instanceof Error ? err.message : 'Failed to sync article' });
+                                }
                             });
                         });
                     }
@@ -529,14 +535,20 @@ export const usePageDataStore = create<PageDataState>()(
                                     d === doc ? { ...d, _synced: true, _spotlightImageCleared: false, _newAuthorCleared: false } : d
                                 ),
                                 isSyncing: false,
-                                lastSaveTimestamp: new Date().toISOString(),
-                                syncError: null,
+                                // Stale acknowledgments must preserve the status
+                                // of newer edits, including a more recent failure.
+                                ...(state.documents.includes(doc) ? {
+                                    lastSaveTimestamp: new Date().toISOString(),
+                                    syncError: null,
+                                } : {}),
                             }));
                         } catch (error) {
                             console.error('Error syncing article:', error);
                             set({
                                 isSyncing: false,
-                                syncError: error instanceof Error ? error.message : 'Failed to sync',
+                                ...(get().documents.some(d => d.id === doc.id && !d._synced) ? {
+                                    syncError: error instanceof Error ? error.message : 'Failed to sync',
+                                } : {}),
                             });
                         }
                         return;
@@ -614,14 +626,18 @@ export const usePageDataStore = create<PageDataState>()(
                                 d === doc ? { ...d, _synced: true, _contributorsDirty: false, _tagsDirty: false } : d
                             ),
                             isSyncing: false,
-                            lastSaveTimestamp: new Date().toISOString(),
-                            syncError: null,
+                            ...(state.documents.includes(doc) ? {
+                                lastSaveTimestamp: new Date().toISOString(),
+                                syncError: null,
+                            } : {}),
                         }));
                     } catch (error) {
                         console.error('Error syncing document:', error);
                         set({
                             isSyncing: false,
-                            syncError: error instanceof Error ? error.message : 'Failed to sync',
+                            ...(get().documents.some(d => d.id === doc.id && !d._synced) ? {
+                                syncError: error instanceof Error ? error.message : 'Failed to sync',
+                            } : {}),
                         });
                     }
                 }, SYNC_DEBOUNCE_MS);
