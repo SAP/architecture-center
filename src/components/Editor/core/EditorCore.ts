@@ -42,6 +42,8 @@ import {
   createTableCellNode,
   cloneNodeTree,
   getSubtreeInsertEntries,
+  toInsertPayload,
+  moveChild,
   insertNode,
   removeNode,
   updateNode,
@@ -3414,30 +3416,26 @@ export class EditorCore {
       }
       const tableInState = this.state.nodeMap.get(tableNode.key);
       if (tableInState) {
-        const { parent: _parent, ...tableWithoutParent } = tableInState;
-        this.opLogger.logNodeInsert(tableNode.key, block.parent!, insertIndex, tableWithoutParent);
+        this.opLogger.logNodeInsert(tableNode.key, block.parent!, insertIndex, toInsertPayload(tableInState));
 
         // Log all nested nodes (rows, cells, text nodes)
         const tableChildren = (tableInState as any).children || [];
         tableChildren.forEach((rowKey: string, rowIndex: number) => {
           const rowNode = this.state.nodeMap.get(rowKey);
           if (rowNode) {
-            const { parent: _rp, ...rowWithoutParent } = rowNode;
-            this.opLogger!.logNodeInsert(rowKey, tableNode.key, rowIndex, rowWithoutParent);
+            this.opLogger!.logNodeInsert(rowKey, tableNode.key, rowIndex, toInsertPayload(rowNode));
 
             const rowChildren = (rowNode as any).children || [];
             rowChildren.forEach((cellKey: string, cellIndex: number) => {
               const cellNode = this.state.nodeMap.get(cellKey);
               if (cellNode) {
-                const { parent: _cp, ...cellWithoutParent } = cellNode;
-                this.opLogger!.logNodeInsert(cellKey, rowKey, cellIndex, cellWithoutParent);
+                this.opLogger!.logNodeInsert(cellKey, rowKey, cellIndex, toInsertPayload(cellNode));
 
                 const cellChildren = (cellNode as any).children || [];
                 cellChildren.forEach((textKey: string, textIndex: number) => {
                   const textNode = this.state.nodeMap.get(textKey);
                   if (textNode) {
-                    const { parent: _tp, ...textWithoutParent } = textNode;
-                    this.opLogger!.logNodeInsert(textKey, cellKey, textIndex, textWithoutParent);
+                    this.opLogger!.logNodeInsert(textKey, cellKey, textIndex, toInsertPayload(textNode));
                   }
                 });
               }
@@ -3447,10 +3445,8 @@ export class EditorCore {
       }
 
       // Log the new paragraph after table
-      const { parent: _pp, ...paragraphWithoutParent } = newParagraph;
-      this.opLogger.logNodeInsert(newParagraph.key, parent.key, insertIndex + 1, paragraphWithoutParent);
-      const { parent: _tp, ...textWithoutParent } = newText;
-      this.opLogger.logNodeInsert(newText.key, newParagraph.key, 0, textWithoutParent);
+      this.opLogger.logNodeInsert(newParagraph.key, parent.key, insertIndex + 1, toInsertPayload(newParagraph));
+      this.opLogger.logNodeInsert(newText.key, newParagraph.key, 0, toInsertPayload(newText));
     }
 
     // Move selection to the first cell
@@ -3496,22 +3492,19 @@ export class EditorCore {
 
     // Log operations for delta sync
     if (this.opLogger) {
-      const { parent: _rp, ...rowWithoutParent } = rowNode;
-      this.opLogger.logNodeInsert(rowNode.key, tableKey, rowIndex, rowWithoutParent);
+      this.opLogger.logNodeInsert(rowNode.key, tableKey, rowIndex, toInsertPayload(rowNode));
 
       // Log all cells and text nodes
       rowNode.children.forEach((cellKey: string, cellIndex: number) => {
         const cellNode = this.state.nodeMap.get(cellKey);
         if (cellNode) {
-          const { parent: _cp, ...cellWithoutParent } = cellNode;
-          this.opLogger!.logNodeInsert(cellKey, rowNode.key, cellIndex, cellWithoutParent);
+          this.opLogger!.logNodeInsert(cellKey, rowNode.key, cellIndex, toInsertPayload(cellNode));
 
           const cellChildren = (cellNode as any).children || [];
           cellChildren.forEach((textKey: string, textIndex: number) => {
             const textNode = this.state.nodeMap.get(textKey);
             if (textNode) {
-              const { parent: _tp, ...textWithoutParent } = textNode;
-              this.opLogger!.logNodeInsert(textKey, cellKey, textIndex, textWithoutParent);
+              this.opLogger!.logNodeInsert(textKey, cellKey, textIndex, toInsertPayload(textNode));
             }
           });
         }
@@ -3553,13 +3546,11 @@ export class EditorCore {
       insertedCells.forEach(({ cellKey, textKey, rowKey, colIndex }) => {
         const cellNode = this.state.nodeMap.get(cellKey);
         if (cellNode) {
-          const { parent: _cp, ...cellWithoutParent } = cellNode;
-          this.opLogger!.logNodeInsert(cellKey, rowKey, colIndex, cellWithoutParent);
+          this.opLogger!.logNodeInsert(cellKey, rowKey, colIndex, toInsertPayload(cellNode));
         }
         const textNode = this.state.nodeMap.get(textKey);
         if (textNode) {
-          const { parent: _tp, ...textWithoutParent } = textNode;
-          this.opLogger!.logNodeInsert(textKey, cellKey, 0, textWithoutParent);
+          this.opLogger!.logNodeInsert(textKey, cellKey, 0, toInsertPayload(textNode));
         }
       });
     }
@@ -3599,22 +3590,19 @@ export class EditorCore {
 
     // Log operation for delta sync
     if (this.opLogger) {
-      const { parent: _parent, ...rowWithoutParent } = rowNode;
-      this.opLogger.logNodeInsert(rowNode.key, tableKey, atIndex, rowWithoutParent);
+      this.opLogger.logNodeInsert(rowNode.key, tableKey, atIndex, toInsertPayload(rowNode));
 
       // Log all cells and text nodes within the row
       rowNode.children.forEach((cellKey: string, cellIndex: number) => {
         const cellNode = this.state.nodeMap.get(cellKey);
         if (cellNode) {
-          const { parent: _cp, ...cellWithoutParent } = cellNode;
-          this.opLogger!.logNodeInsert(cellKey, rowNode.key, cellIndex, cellWithoutParent);
+          this.opLogger!.logNodeInsert(cellKey, rowNode.key, cellIndex, toInsertPayload(cellNode));
 
           const cellChildren = (cellNode as any).children || [];
           cellChildren.forEach((textKey: string, textIndex: number) => {
             const textNode = this.state.nodeMap.get(textKey);
             if (textNode) {
-              const { parent: _tp, ...textWithoutParent } = textNode;
-              this.opLogger!.logNodeInsert(textKey, cellKey, textIndex, textWithoutParent);
+              this.opLogger!.logNodeInsert(textKey, cellKey, textIndex, toInsertPayload(textNode));
             }
           });
         }
@@ -3668,13 +3656,11 @@ export class EditorCore {
       insertedCells.forEach(({ cellKey, textKey, rowKey }) => {
         const cell = this.state.nodeMap.get(cellKey);
         if (cell) {
-          const { parent: _parent, ...cellWithoutParent } = cell;
-          this.opLogger!.logNodeInsert(cellKey, rowKey, atIndex, cellWithoutParent);
+          this.opLogger!.logNodeInsert(cellKey, rowKey, atIndex, toInsertPayload(cell));
         }
         const text = this.state.nodeMap.get(textKey);
         if (text) {
-          const { parent: _tp, ...textWithoutParent } = text;
-          this.opLogger!.logNodeInsert(textKey, cellKey, 0, textWithoutParent);
+          this.opLogger!.logNodeInsert(textKey, cellKey, 0, toInsertPayload(text));
         }
       });
     }
@@ -3765,12 +3751,11 @@ export class EditorCore {
     this.history.push(this.state, this.selection);
 
     const rows = (table as any).children;
-    const [removed] = rows.splice(fromIndex, 1);
-    rows.splice(toIndex, 0, removed);
+    const moved = moveChild(rows, fromIndex, toIndex, tableKey);
 
     // Log operation for delta sync
-    if (this.opLogger) {
-      this.opLogger.logNodeMove(removed, tableKey, toIndex);
+    if (moved && this.opLogger) {
+      this.opLogger.logNodeMove(moved.nodeKey, moved.newParentKey, moved.newIndex);
     }
 
     this.render();
@@ -3788,12 +3773,11 @@ export class EditorCore {
       if (!row || row.type !== 'tablerow') return;
 
       const cells = (row as any).children;
-      const [removed] = cells.splice(fromIndex, 1);
-      cells.splice(toIndex, 0, removed);
+      const moved = moveChild(cells, fromIndex, toIndex, rowKey);
 
       // Log operation for delta sync
-      if (this.opLogger) {
-        this.opLogger.logNodeMove(removed, rowKey, toIndex);
+      if (moved && this.opLogger) {
+        this.opLogger.logNodeMove(moved.nodeKey, moved.newParentKey, moved.newIndex);
       }
     });
 
