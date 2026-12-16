@@ -41,6 +41,7 @@ import {
   createTableRowNode,
   createTableCellNode,
   cloneNodeTree,
+  getSubtreeInsertEntries,
   insertNode,
   removeNode,
   updateNode,
@@ -3749,6 +3750,11 @@ export class EditorCore {
     const [removed] = rows.splice(fromIndex, 1);
     rows.splice(toIndex, 0, removed);
 
+    // Log operation for delta sync
+    if (this.opLogger) {
+      this.opLogger.logNodeMove(removed, tableKey, toIndex);
+    }
+
     this.render();
   }
 
@@ -3765,6 +3771,11 @@ export class EditorCore {
       const cells = (row as any).children;
       const [removed] = cells.splice(fromIndex, 1);
       cells.splice(toIndex, 0, removed);
+
+      // Log operation for delta sync
+      if (this.opLogger) {
+        this.opLogger.logNodeMove(removed, rowKey, toIndex);
+      }
     });
 
     this.render();
@@ -3791,6 +3802,9 @@ export class EditorCore {
     this.state.nodeMap.set(newRow.key, newRow);
     (table as any).children.splice(rowIndex + 1, 0, newRow.key);
 
+    // Log operations for delta sync (the row, its cells and their content)
+    this.logInsertedSubtree(newRow.key, tableKey, rowIndex + 1);
+
     this.render();
   }
 
@@ -3805,10 +3819,21 @@ export class EditorCore {
       if (!row || row.type !== 'tablerow') return;
 
       const cellNodeKey = this.cloneTableCell((row as any).children[colIndex], rowKey);
-      if (cellNodeKey) (row as any).children.splice(colIndex + 1, 0, cellNodeKey);
+      if (cellNodeKey) {
+        (row as any).children.splice(colIndex + 1, 0, cellNodeKey);
+        // Log operations for delta sync (the cell and its content)
+        this.logInsertedSubtree(cellNodeKey, rowKey, colIndex + 1);
+      }
     });
 
     this.render();
+  }
+
+  private logInsertedSubtree(nodeKey: string, parentKey: string, index: number): void {
+    if (!this.opLogger) return;
+    getSubtreeInsertEntries(this.state, nodeKey, parentKey, index).forEach((entry) => {
+      this.opLogger!.logNodeInsert(entry.nodeKey, entry.parentKey, entry.index, entry.node);
+    });
   }
 
   // Copies a table cell with everything inside it (formatted text, links), so
