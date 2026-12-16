@@ -3416,30 +3416,26 @@ export class EditorCore {
       }
       const tableInState = this.state.nodeMap.get(tableNode.key);
       if (tableInState) {
-        const { parent: _parent, ...tableWithoutParent } = tableInState;
-        this.opLogger.logNodeInsert(tableNode.key, block.parent!, insertIndex, tableWithoutParent);
+        this.opLogger.logNodeInsert(tableNode.key, block.parent!, insertIndex, toInsertPayload(tableInState));
 
         // Log all nested nodes (rows, cells, text nodes)
         const tableChildren = (tableInState as any).children || [];
         tableChildren.forEach((rowKey: string, rowIndex: number) => {
           const rowNode = this.state.nodeMap.get(rowKey);
           if (rowNode) {
-            const { parent: _rp, ...rowWithoutParent } = rowNode;
-            this.opLogger!.logNodeInsert(rowKey, tableNode.key, rowIndex, rowWithoutParent);
+            this.opLogger!.logNodeInsert(rowKey, tableNode.key, rowIndex, toInsertPayload(rowNode));
 
             const rowChildren = (rowNode as any).children || [];
             rowChildren.forEach((cellKey: string, cellIndex: number) => {
               const cellNode = this.state.nodeMap.get(cellKey);
               if (cellNode) {
-                const { parent: _cp, ...cellWithoutParent } = cellNode;
-                this.opLogger!.logNodeInsert(cellKey, rowKey, cellIndex, cellWithoutParent);
+                this.opLogger!.logNodeInsert(cellKey, rowKey, cellIndex, toInsertPayload(cellNode));
 
                 const cellChildren = (cellNode as any).children || [];
                 cellChildren.forEach((textKey: string, textIndex: number) => {
                   const textNode = this.state.nodeMap.get(textKey);
                   if (textNode) {
-                    const { parent: _tp, ...textWithoutParent } = textNode;
-                    this.opLogger!.logNodeInsert(textKey, cellKey, textIndex, textWithoutParent);
+                    this.opLogger!.logNodeInsert(textKey, cellKey, textIndex, toInsertPayload(textNode));
                   }
                 });
               }
@@ -3449,10 +3445,8 @@ export class EditorCore {
       }
 
       // Log the new paragraph after table
-      const { parent: _pp, ...paragraphWithoutParent } = newParagraph;
-      this.opLogger.logNodeInsert(newParagraph.key, parent.key, insertIndex + 1, paragraphWithoutParent);
-      const { parent: _tp, ...textWithoutParent } = newText;
-      this.opLogger.logNodeInsert(newText.key, newParagraph.key, 0, textWithoutParent);
+      this.opLogger.logNodeInsert(newParagraph.key, parent.key, insertIndex + 1, toInsertPayload(newParagraph));
+      this.opLogger.logNodeInsert(newText.key, newParagraph.key, 0, toInsertPayload(newText));
     }
 
     // Move selection to the first cell

@@ -1,6 +1,7 @@
 import {
     createLinkNode,
     createTableCellNode,
+    createTableNode,
     createTextNode,
     toInsertPayload,
 } from '../EditorState';
@@ -21,6 +22,19 @@ describe('toInsertPayload', () => {
 
         (cell.children as string[]).push('t2');
         expect(payload.children).toEqual(['t1']);
+    });
+
+    // Regression for the table-creation logging path (insertTable): the table
+    // INSERT_NODE op is buffered and flushed on a debounce, so adding a row
+    // in-place within that window must not retroactively rewrite the queued op.
+    it('snapshots a table node so adding a row after logging does not mutate the payload', () => {
+        const table = createTableNode(['row_1']);
+
+        const payload = toInsertPayload(table);
+        expect(payload.children).toEqual(['row_1']);
+
+        (table.children as string[]).push('row_2');
+        expect(payload.children).toEqual(['row_1']);
     });
 
     it('keeps element fields other than parent', () => {
