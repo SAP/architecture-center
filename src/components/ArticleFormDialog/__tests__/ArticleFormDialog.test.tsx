@@ -54,7 +54,7 @@ function renderDialog() {
     );
     const input = view.container.querySelector<HTMLInputElement>('input[type="file"]')!;
     const openPicker = jest.spyOn(input, 'click').mockImplementation(() => {});
-    const trigger = screen.getByRole('button', { name: 'Upload a spotlight image' });
+    const trigger = screen.getByRole('button', { name: 'Upload a file' });
     return { trigger, openPicker };
 }
 

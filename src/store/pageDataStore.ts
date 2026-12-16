@@ -345,12 +345,17 @@ export const usePageDataStore = create<PageDataState>()(
                             console.log('[PageDataStore] Preserving local changes for article:', remoteDoc.id);
                             return {
                                 ...remoteDoc,
-                                title: localDoc.title,
-                                description: localDoc.description,
+                                // Fall back to remote when the local field is absent
+                                // (undefined), so a stale/partial cache cannot wipe a
+                                // value it never loaded. A deliberate clear is still kept:
+                                // title/description stay as '' and keywords as [], all of
+                                // which are defined and so win over the remote value.
+                                title: localDoc.title ?? remoteDoc.title,
+                                description: localDoc.description ?? remoteDoc.description,
                                 // A metadata-only cache has no local body to recover.
                                 editorState: localDoc.editorState ?? remoteDoc.editorState,
                                 _synced: false,
-                                keywords: localDoc.keywords,
+                                keywords: localDoc.keywords ?? remoteDoc.keywords,
                                 spotlightImage: localDoc.spotlightImage,
                                 newAuthor: localDoc.newAuthor,
                             };
@@ -379,7 +384,11 @@ export const usePageDataStore = create<PageDataState>()(
                                         editorState: doc.editorState,
                                     }),
                                 }
-                            ).then(() => {
+                            ).then(response => {
+                                if (!response.ok) {
+                                    if (response.status === 403) set({ sessionExpired: true });
+                                    throw new Error(`Failed to sync document: ${response.statusText}`);
+                                }
                                 console.log('[PageDataStore] Synced local changes for:', doc.id);
                                 set(state => ({
                                     documents: state.documents.map(d =>

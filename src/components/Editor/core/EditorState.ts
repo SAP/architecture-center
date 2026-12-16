@@ -378,6 +378,17 @@ export function toInsertPayload(node: EditorNode): Record<string, unknown> {
   delete payload.parent;
   if (isElementNode(node)) {
     payload.children = [...node.children];
+    // colWidths is a mutable array on table nodes; copy it for the same reason
+    // as children, so a later in-place edit cannot rewrite an already-queued op.
+    const colWidths = (node as { colWidths?: number[] }).colWidths;
+    if (Array.isArray(colWidths)) {
+      payload.colWidths = [...colWidths];
+    }
+  }
+  if (isTextNode(node)) {
+    // format is a mutable object; copy it (matching cloneNode) so the snapshot
+    // is self-contained and not aliased to the live node.
+    payload.format = { ...node.format };
   }
   return payload;
 }

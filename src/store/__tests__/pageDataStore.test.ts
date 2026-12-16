@@ -134,6 +134,19 @@ describe('article recovery', () => {
         });
     });
 
+    it('falls back to remote metadata a stale local cache never loaded instead of wiping it', async () => {
+        // The persisted local copy predates the keywords field (undefined, not a
+        // user clear which would be []), while the remote has keywords. The merge
+        // must keep the remote value and not PATCH it away to null.
+        configureRecovery(article({ keywords: undefined }));
+
+        await usePageDataStore.getState().fetchDocuments();
+        await jest.advanceTimersByTimeAsync(0);
+
+        expect(usePageDataStore.getState().documents[0].keywords).toEqual(['remote']);
+        expect(recoveryPatch().keywords).toBe(JSON.stringify(['remote']));
+    });
+
     it('marks recovery saved only after a successful PATCH', async () => {
         let completePatch!: (value: Response) => void;
         const patchResult = new Promise<Response>((resolve) => { completePatch = resolve; });
