@@ -359,6 +359,35 @@ export function cloneNodeTree(state: EditorState, key: string, parentKey: string
   return newKey;
 }
 
+// Delta-sync INSERT_NODE entries for a node and everything under it, parent first,
+// in the same shape the editor logs for a newly inserted table row or cell.
+export interface NodeInsertEntry {
+  nodeKey: string;
+  parentKey: string;
+  index: number;
+  node: Record<string, unknown>;
+}
+
+export function getSubtreeInsertEntries(
+  state: EditorState,
+  key: string,
+  parentKey: string,
+  index: number
+): NodeInsertEntry[] {
+  const node = getNode(state, key);
+  if (!node) return [];
+
+  const nodeWithoutParent: Record<string, unknown> = { ...node };
+  delete nodeWithoutParent.parent;
+  const entries: NodeInsertEntry[] = [{ nodeKey: key, parentKey, index, node: nodeWithoutParent }];
+  if (isElementNode(node)) {
+    node.children.forEach((childKey, childIndex) => {
+      entries.push(...getSubtreeInsertEntries(state, childKey, key, childIndex));
+    });
+  }
+  return entries;
+}
+
 // State mutation helpers (return new state)
 export function insertNode(
   state: EditorState,
