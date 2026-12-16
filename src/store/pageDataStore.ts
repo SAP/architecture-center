@@ -27,6 +27,9 @@ export interface Document extends PageMetadata {
     // Dirty flags to track what needs syncing
     _contributorsDirty?: boolean;
     _tagsDirty?: boolean;
+    // Persist explicit clears: JSON omits undefined metadata values.
+    _spotlightImageCleared?: boolean;
+    _newAuthorCleared?: boolean;
     // Content type — derived from which backend table the document came from
     isArticle: boolean;
     // Author profile for new authors not yet in authors.yml — used at publish time
@@ -334,18 +337,34 @@ export const usePageDataStore = create<PageDataState>()(
                         return remoteDoc;
                     });
 
-                    // Merge local unsynced changes for articles
+                    // Merge local unsynced changes for articles. Preserve every
+                    // locally editable field, including values the user cleared
+                    // (empty/undefined), and include metadata-only edits that have
+                    // no editorState change — otherwise a reload silently restores
+                    // remote title/description/keywords/image over local edits.
                     const mergedArticles = remoteArticles.map(remoteDoc => {
                         const localDoc = get().documents.find(d => d.id === remoteDoc.id);
-                        if (localDoc && !localDoc._synced && localDoc.editorState) {
+                        if (localDoc && !localDoc._synced) {
                             console.log('[PageDataStore] Preserving local changes for article:', remoteDoc.id);
                             return {
                                 ...remoteDoc,
-                                editorState: localDoc.editorState,
+                                // Fall back to remote when the local field is absent
+                                // (undefined), so a stale/partial cache cannot wipe a
+                                // value it never loaded. A deliberate clear is still kept:
+                                // title/description stay as '' and keywords as [], all of
+                                // which are defined and so win over the remote value.
+                                title: localDoc.title ?? remoteDoc.title,
+                                description: localDoc.description ?? remoteDoc.description,
+                                // A metadata-only cache has no local body to recover.
+                                editorState: localDoc.editorState ?? remoteDoc.editorState,
                                 _synced: false,
-                                ...(localDoc?.keywords?.length ? { keywords: localDoc.keywords } : {}),
-                                ...(localDoc?.spotlightImage ? { spotlightImage: localDoc.spotlightImage } : {}),
-                                ...(localDoc?.newAuthor ? { newAuthor: localDoc.newAuthor } : {}),
+                                keywords: localDoc.keywords ?? remoteDoc.keywords,
+                                // Missing cache fields use remote values unless a
+                                // persisted marker records an intentional clear.
+                                spotlightImage: localDoc._spotlightImageCleared ? undefined : localDoc.spotlightImage ?? remoteDoc.spotlightImage,
+                                newAuthor: localDoc._newAuthorCleared ? undefined : localDoc.newAuthor ?? remoteDoc.newAuthor,
+                                _spotlightImageCleared: localDoc._spotlightImageCleared,
+                                _newAuthorCleared: localDoc._newAuthorCleared,
                             };
                         }
                         return remoteDoc;
@@ -372,15 +391,26 @@ export const usePageDataStore = create<PageDataState>()(
                                         editorState: doc.editorState,
                                     }),
                                 }
-                            ).then(() => {
+                            ).then(response => {
+                                if (!response.ok) {
+                                    if (response.status === 403) set({ sessionExpired: true });
+                                    throw new Error(`Failed to sync document: ${response.statusText}`);
+                                }
                                 console.log('[PageDataStore] Synced local changes for:', doc.id);
+                                // Only acknowledge the snapshot sent in this PATCH.
+                                // updateDocument replaces it when a newer edit arrives.
                                 set(state => ({
                                     documents: state.documents.map(d =>
-                                        d.id === doc.id ? { ...d, _synced: true } : d
+                                        d === doc ? { ...d, _synced: true } : d
                                     )
                                 }));
                             }).catch(err => {
                                 console.error('[PageDataStore] Failed to sync local changes:', err);
+                                // A newer save may already have recovered this document.
+                                // An older failed request must not replace its saved status.
+                                if (get().documents.some(d => d.id === doc.id && !d._synced)) {
+                                    set({ syncError: err instanceof Error ? err.message : 'Failed to sync document' });
+                                }
                             });
                         });
                     }
@@ -407,15 +437,22 @@ export const usePageDataStore = create<PageDataState>()(
                                         newAuthor: doc.newAuthor ? JSON.stringify(doc.newAuthor) : null,
                                     }),
                                 }
-                            ).then(() => {
+                            ).then(response => {
+                                if (!response.ok) {
+                                    if (response.status === 403) set({ sessionExpired: true });
+                                    throw new Error(`Failed to sync article: ${response.statusText}`);
+                                }
                                 console.log('[PageDataStore] Synced local changes for article:', doc.id);
                                 set(state => ({
                                     documents: state.documents.map(d =>
-                                        d.id === doc.id ? { ...d, _synced: true } : d
+                                        d === doc ? { ...d, _synced: true, _spotlightImageCleared: false, _newAuthorCleared: false } : d
                                     )
                                 }));
                             }).catch(err => {
                                 console.error('[PageDataStore] Failed to sync local article changes:', err);
+                                if (get().documents.some(d => d.id === doc.id && !d._synced)) {
+                                    set({ syncError: err instanceof Error ? err.message : 'Failed to sync article' });
+                                }
                             });
                         });
                     }
@@ -495,17 +532,23 @@ export const usePageDataStore = create<PageDataState>()(
 
                             set((state) => ({
                                 documents: state.documents.map((d) =>
-                                    d.id === id ? { ...d, _synced: true } : d
+                                    d === doc ? { ...d, _synced: true, _spotlightImageCleared: false, _newAuthorCleared: false } : d
                                 ),
                                 isSyncing: false,
-                                lastSaveTimestamp: new Date().toISOString(),
-                                syncError: null,
+                                // Stale acknowledgments must preserve the status
+                                // of newer edits, including a more recent failure.
+                                ...(state.documents.includes(doc) ? {
+                                    lastSaveTimestamp: new Date().toISOString(),
+                                    syncError: null,
+                                } : {}),
                             }));
                         } catch (error) {
                             console.error('Error syncing article:', error);
                             set({
                                 isSyncing: false,
-                                syncError: error instanceof Error ? error.message : 'Failed to sync',
+                                ...(get().documents.some(d => d.id === doc.id && !d._synced) ? {
+                                    syncError: error instanceof Error ? error.message : 'Failed to sync',
+                                } : {}),
                             });
                         }
                         return;
@@ -580,17 +623,21 @@ export const usePageDataStore = create<PageDataState>()(
                         // Mark as synced and clear dirty flags
                         set((state) => ({
                             documents: state.documents.map((d) =>
-                                d.id === id ? { ...d, _synced: true, _contributorsDirty: false, _tagsDirty: false } : d
+                                d === doc ? { ...d, _synced: true, _contributorsDirty: false, _tagsDirty: false } : d
                             ),
                             isSyncing: false,
-                            lastSaveTimestamp: new Date().toISOString(),
-                            syncError: null,
+                            ...(state.documents.includes(doc) ? {
+                                lastSaveTimestamp: new Date().toISOString(),
+                                syncError: null,
+                            } : {}),
                         }));
                     } catch (error) {
                         console.error('Error syncing document:', error);
                         set({
                             isSyncing: false,
-                            syncError: error instanceof Error ? error.message : 'Failed to sync',
+                            ...(get().documents.some(d => d.id === doc.id && !d._synced) ? {
+                                syncError: error instanceof Error ? error.message : 'Failed to sync',
+                            } : {}),
                         });
                     }
                 }, SYNC_DEBOUNCE_MS);
@@ -983,6 +1030,8 @@ export const usePageDataStore = create<PageDataState>()(
                             // Set dirty flags if these fields are being updated
                             _contributorsDirty: contributorsDirty || doc._contributorsDirty,
                             _tagsDirty: tagsDirty || doc._tagsDirty,
+                            _spotlightImageCleared: 'spotlightImage' in updates ? updates.spotlightImage === undefined : doc._spotlightImageCleared,
+                            _newAuthorCleared: 'newAuthor' in updates ? updates.newAuthor === undefined : doc._newAuthorCleared,
                         } : doc
                     ),
                 }));

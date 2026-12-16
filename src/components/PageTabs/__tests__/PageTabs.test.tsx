@@ -28,6 +28,7 @@ const documents = [
         authors: [],
         editorState: null,
         parentId: null,
+        isArticle: false,
     },
     {
         id: 'child',
@@ -36,6 +37,7 @@ const documents = [
         authors: [],
         editorState: null,
         parentId: 'root',
+        isArticle: false,
     },
     {
         id: 'shared',
@@ -45,6 +47,16 @@ const documents = [
         editorState: null,
         parentId: null,
         isReadOnly: true,
+        isArticle: false,
+    },
+    {
+        id: 'article',
+        title: 'News Article',
+        tags: [],
+        authors: [],
+        editorState: null,
+        parentId: null,
+        isArticle: true,
     },
 ];
 
@@ -102,5 +114,48 @@ describe('PageTabs', () => {
         expect(
             screen.queryByRole('button', { name: 'Add sub-page to Shared Architecture' })
         ).not.toBeInTheDocument();
+    });
+
+    it.each([
+        { id: 'root', section: 'My Reference Architectures', documentName: 'Open Main Architecture' },
+        { id: 'article', section: 'My Articles', documentName: 'Open News Article' },
+    ])('keeps $section collapsed when the active document is edited', async ({ id, section, documentName }) => {
+        const user = userEvent.setup();
+        const onAddNew = jest.fn();
+        mockUsePageDataStore.mockReturnValue({ documents, activeDocumentId: id, openDocument: mockOpenDocument });
+        const { rerender } = render(<PageTabs onAddNew={onAddNew} />);
+
+        expect(screen.getByRole('button', { name: documentName })).toBeInTheDocument();
+        await user.click(screen.getByRole('button', { name: section }));
+        expect(screen.queryByRole('button', { name: documentName })).not.toBeInTheDocument();
+
+        const editedDocuments = documents.map((document) => (
+            document.id === id ? { ...document, editorState: 'Updated editor content' } : document
+        ));
+        mockUsePageDataStore.mockReturnValue({
+            documents: editedDocuments,
+            activeDocumentId: id,
+            openDocument: mockOpenDocument,
+        });
+        rerender(<PageTabs onAddNew={onAddNew} />);
+
+        expect(screen.queryByRole('button', { name: documentName })).not.toBeInTheDocument();
+    });
+
+    it('expands the section when a different document becomes active', async () => {
+        const user = userEvent.setup();
+        const { rerender } = render(<PageTabs />);
+
+        await user.click(screen.getByRole('button', { name: 'My Reference Architectures' }));
+        expect(screen.queryByRole('button', { name: 'Open Integration Details' })).not.toBeInTheDocument();
+
+        mockUsePageDataStore.mockReturnValue({
+            documents,
+            activeDocumentId: 'child',
+            openDocument: mockOpenDocument,
+        });
+        rerender(<PageTabs />);
+
+        expect(screen.getByRole('button', { name: 'Open Integration Details' })).toHaveAttribute('aria-current', 'page');
     });
 });
