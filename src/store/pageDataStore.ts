@@ -27,6 +27,9 @@ export interface Document extends PageMetadata {
     // Dirty flags to track what needs syncing
     _contributorsDirty?: boolean;
     _tagsDirty?: boolean;
+    // Persist explicit clears: JSON omits undefined metadata values.
+    _spotlightImageCleared?: boolean;
+    _newAuthorCleared?: boolean;
     // Content type — derived from which backend table the document came from
     isArticle: boolean;
     // Author profile for new authors not yet in authors.yml — used at publish time
@@ -356,8 +359,12 @@ export const usePageDataStore = create<PageDataState>()(
                                 editorState: localDoc.editorState ?? remoteDoc.editorState,
                                 _synced: false,
                                 keywords: localDoc.keywords ?? remoteDoc.keywords,
-                                spotlightImage: localDoc.spotlightImage,
-                                newAuthor: localDoc.newAuthor,
+                                // Missing cache fields use remote values unless a
+                                // persisted marker records an intentional clear.
+                                spotlightImage: localDoc._spotlightImageCleared ? undefined : localDoc.spotlightImage ?? remoteDoc.spotlightImage,
+                                newAuthor: localDoc._newAuthorCleared ? undefined : localDoc.newAuthor ?? remoteDoc.newAuthor,
+                                _spotlightImageCleared: localDoc._spotlightImageCleared,
+                                _newAuthorCleared: localDoc._newAuthorCleared,
                             };
                         }
                         return remoteDoc;
@@ -390,13 +397,16 @@ export const usePageDataStore = create<PageDataState>()(
                                     throw new Error(`Failed to sync document: ${response.statusText}`);
                                 }
                                 console.log('[PageDataStore] Synced local changes for:', doc.id);
+                                // Only acknowledge the snapshot sent in this PATCH.
+                                // updateDocument replaces it when a newer edit arrives.
                                 set(state => ({
                                     documents: state.documents.map(d =>
-                                        d.id === doc.id ? { ...d, _synced: true } : d
+                                        d === doc ? { ...d, _synced: true } : d
                                     )
                                 }));
                             }).catch(err => {
                                 console.error('[PageDataStore] Failed to sync local changes:', err);
+                                set({ syncError: err instanceof Error ? err.message : 'Failed to sync document' });
                             });
                         });
                     }
@@ -431,11 +441,12 @@ export const usePageDataStore = create<PageDataState>()(
                                 console.log('[PageDataStore] Synced local changes for article:', doc.id);
                                 set(state => ({
                                     documents: state.documents.map(d =>
-                                        d.id === doc.id ? { ...d, _synced: true } : d
+                                        d === doc ? { ...d, _synced: true, _spotlightImageCleared: false, _newAuthorCleared: false } : d
                                     )
                                 }));
                             }).catch(err => {
                                 console.error('[PageDataStore] Failed to sync local article changes:', err);
+                                set({ syncError: err instanceof Error ? err.message : 'Failed to sync article' });
                             });
                         });
                     }
@@ -515,7 +526,7 @@ export const usePageDataStore = create<PageDataState>()(
 
                             set((state) => ({
                                 documents: state.documents.map((d) =>
-                                    d.id === id ? { ...d, _synced: true } : d
+                                    d === doc ? { ...d, _synced: true, _spotlightImageCleared: false, _newAuthorCleared: false } : d
                                 ),
                                 isSyncing: false,
                                 lastSaveTimestamp: new Date().toISOString(),
@@ -600,7 +611,7 @@ export const usePageDataStore = create<PageDataState>()(
                         // Mark as synced and clear dirty flags
                         set((state) => ({
                             documents: state.documents.map((d) =>
-                                d.id === id ? { ...d, _synced: true, _contributorsDirty: false, _tagsDirty: false } : d
+                                d === doc ? { ...d, _synced: true, _contributorsDirty: false, _tagsDirty: false } : d
                             ),
                             isSyncing: false,
                             lastSaveTimestamp: new Date().toISOString(),
@@ -1003,6 +1014,8 @@ export const usePageDataStore = create<PageDataState>()(
                             // Set dirty flags if these fields are being updated
                             _contributorsDirty: contributorsDirty || doc._contributorsDirty,
                             _tagsDirty: tagsDirty || doc._tagsDirty,
+                            _spotlightImageCleared: 'spotlightImage' in updates ? updates.spotlightImage === undefined : doc._spotlightImageCleared,
+                            _newAuthorCleared: 'newAuthor' in updates ? updates.newAuthor === undefined : doc._newAuthorCleared,
                         } : doc
                     ),
                 }));

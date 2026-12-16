@@ -55,8 +55,8 @@ function configureRecovery(localArticle: Document, patchResult: Promise<Response
     usePageDataStore.setState({ documents: [localArticle] });
     mockFetch.mockImplementation(async (url, options) => {
         if (options?.method === 'PATCH') return patchResult;
-        if (String(url).includes('/Articles?')) return response({ value: [remoteArticle] });
-        if (String(url).includes('/Documents?')) return response({ value: [] });
+        if (String(url).includes('/Articles?')) return response({ value: localArticle.isArticle ? [remoteArticle] : [] });
+        if (String(url).includes('/Documents?')) return response({ value: localArticle.isArticle ? [] : [remoteArticle] });
         throw new Error('Unexpected request in article recovery test');
     });
 }
@@ -121,7 +121,13 @@ describe('article recovery', () => {
     });
 
     it('preserves cleared metadata while recovering the remote body', async () => {
-        configureRecovery(article({ title: '', description: '', keywords: [], spotlightImage: undefined, newAuthor: undefined }));
+        configureRecovery(article({ spotlightImage: { data: 'local-image', filename: 'local.png' }, newAuthor: { name: 'Local author', title: 'Architect', linkedin: '' } }));
+        usePageDataStore.getState().updateDocument('article-1', {
+            title: '', description: '', keywords: [], spotlightImage: undefined, newAuthor: undefined,
+        }, true);
+        // JSON persistence omits undefined values. The clear intent must survive
+        // the same round trip as a browser reload.
+        usePageDataStore.setState({ documents: JSON.parse(JSON.stringify(usePageDataStore.getState().documents)) });
 
         await usePageDataStore.getState().fetchDocuments();
         await jest.advanceTimersByTimeAsync(0);
@@ -147,6 +153,43 @@ describe('article recovery', () => {
         expect(recoveryPatch().keywords).toBe(JSON.stringify(['remote']));
     });
 
+    it('keeps remote image and author metadata missing from an old local cache', async () => {
+        configureRecovery(article({ editorState: localBody }));
+
+        await usePageDataStore.getState().fetchDocuments();
+        await jest.advanceTimersByTimeAsync(0);
+
+        expect(usePageDataStore.getState().documents[0]).toMatchObject({
+            spotlightImage: JSON.parse(remoteArticle.spotlightImage),
+            newAuthor: JSON.parse(remoteArticle.newAuthor),
+        });
+        expect(recoveryPatch()).toMatchObject({
+            spotlightImage: remoteArticle.spotlightImage,
+            newAuthor: remoteArticle.newAuthor,
+            editorState: localBody,
+        });
+    });
+
+    it('retains replacement metadata after an earlier clear', async () => {
+        configureRecovery(article());
+        const store = usePageDataStore.getState();
+        store.updateDocument('article-1', { spotlightImage: undefined, newAuthor: undefined }, true);
+        const replacement = {
+            spotlightImage: { data: 'replacement-image', filename: 'replacement.png' },
+            newAuthor: { name: 'Replacement author', title: 'Architect', linkedin: '' },
+        };
+        store.updateDocument('article-1', replacement, true);
+
+        await store.fetchDocuments();
+        await jest.advanceTimersByTimeAsync(0);
+
+        expect(usePageDataStore.getState().documents[0]).toMatchObject(replacement);
+        expect(recoveryPatch()).toMatchObject({
+            spotlightImage: JSON.stringify(replacement.spotlightImage),
+            newAuthor: JSON.stringify(replacement.newAuthor),
+        });
+    });
+
     it('marks recovery saved only after a successful PATCH', async () => {
         let completePatch!: (value: Response) => void;
         const patchResult = new Promise<Response>((resolve) => { completePatch = resolve; });
@@ -162,6 +205,20 @@ describe('article recovery', () => {
         expect(usePageDataStore.getState().sessionExpired).toBe(false);
     });
 
+    it.each([true, false])('leaves a newer edit unsaved when an older recovery PATCH succeeds (isArticle=%s)', async (isArticle) => {
+        let completePatch!: (value: Response) => void;
+        const patchResult = new Promise<Response>((resolve) => { completePatch = resolve; });
+        configureRecovery(article({ isArticle, editorState: localBody }), patchResult);
+
+        await usePageDataStore.getState().fetchDocuments();
+        usePageDataStore.getState().updateDocument('article-1', { title: 'Newer edit' }, true);
+        completePatch(response(null, 204));
+        await jest.advanceTimersByTimeAsync(0);
+
+        expect(usePageDataStore.getState().documents[0]).toMatchObject({ title: 'Newer edit', _synced: false });
+        expect(recoveryPatch().title).toBe(isArticle ? 'Local title' : 'Remote title');
+    });
+
     it.each([403, 500])('keeps local recovery unsaved when PATCH returns %s', async (status) => {
         configureRecovery(article(), Promise.resolve(response(null, status)));
 
@@ -170,6 +227,46 @@ describe('article recovery', () => {
 
         expect(usePageDataStore.getState().documents[0]._synced).toBe(false);
         expect(usePageDataStore.getState().sessionExpired).toBe(status === 403);
+        expect(usePageDataStore.getState().syncError).toBe('Failed to sync article: ' + (status === 403 ? 'Forbidden' : 'Internal Server Error'));
+    });
+
+    it('reports a network failure during recovery and retains local changes', async () => {
+        const patchResult = Promise.resolve().then(() => { throw new Error('Network unavailable'); });
+        // Attach a handler before fetchDocuments reaches the recovery request.
+        void patchResult.catch(() => {});
+        configureRecovery(article(), patchResult);
+
+        await usePageDataStore.getState().fetchDocuments();
+        await jest.advanceTimersByTimeAsync(0);
+
+        expect(usePageDataStore.getState().documents[0]._synced).toBe(false);
+        expect(usePageDataStore.getState().syncError).toBe('Network unavailable');
+    });
+
+    it.each([403, 500])('reports document recovery failure %s without marking it saved', async (status) => {
+        configureRecovery(article({ isArticle: false, editorState: localBody }), Promise.resolve(response(null, status)));
+
+        await usePageDataStore.getState().fetchDocuments();
+        await jest.advanceTimersByTimeAsync(0);
+
+        expect(usePageDataStore.getState().documents[0]._synced).toBe(false);
+        expect(usePageDataStore.getState().sessionExpired).toBe(status === 403);
+        expect(usePageDataStore.getState().syncError).toBe('Failed to sync document: ' + (status === 403 ? 'Forbidden' : 'Internal Server Error'));
+    });
+
+    it.each([true, false])('leaves newer edits unsaved when a debounced PATCH succeeds (isArticle=%s)', async (isArticle) => {
+        let completePatch!: (value: Response) => void;
+        const patchResult = new Promise<Response>((resolve) => { completePatch = resolve; });
+        configureRecovery(article({ isArticle, editorState: localBody }), patchResult);
+
+        await usePageDataStore.getState().syncDocument('article-1');
+        await jest.advanceTimersByTimeAsync(2000);
+        expect(recoveryPatch().title).toBe('Local title');
+        usePageDataStore.getState().updateDocument('article-1', { title: 'Newer edit' }, true);
+        completePatch(response(null, 204));
+        await jest.advanceTimersByTimeAsync(0);
+
+        expect(usePageDataStore.getState().documents[0]).toMatchObject({ title: 'Newer edit', _synced: false });
     });
 
     it('loads a synced article from the server without sending a recovery PATCH', async () => {

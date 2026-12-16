@@ -257,25 +257,33 @@ export default function ArticleFormDialog({
                             </>
                         ) : (
                             <FlexBox alignItems="Center"
-                                onClick={() => fileInputRef.current?.click()}
                                 onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.borderColor = 'var(--sapSelectedColor, #0a6ed1)'; }}
                                 onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.borderColor = 'var(--sapField_BorderColor, #89919a)'; }}
-                                style={{ gap: '0.5rem', padding: '0.4rem 0.6rem', border: '1px solid var(--sapField_BorderColor, #89919a)', borderRadius: '0.375rem', width: 'fit-content', cursor: 'pointer', transition: 'border-color 0.15s' }}
+                                style={{ gap: '0.5rem', padding: '0.4rem 0.6rem', border: '1px solid var(--sapField_BorderColor, #89919a)', borderRadius: '0.375rem', width: 'fit-content', transition: 'border-color 0.15s' }}
                             >
-                                <img
-                                    src={imagePreview}
-                                    alt="Spotlight preview"
-                                    style={{ height: '32px', width: '48px', objectFit: 'cover', borderRadius: '3px' }}
-                                />
-                                <Text style={{ fontSize: '0.8125rem', color: 'var(--sapTextColor, #32363a)' }}>
-                                    {initialData.spotlightImage?.filename || 'image'}
-                                </Text>
-                                <span
-                                    onClick={(e) => { e.stopPropagation(); handleRemoveImage(); }}
-                                    style={{ cursor: 'pointer', color: 'var(--sapContent_LabelColor, #6a6d70)', fontSize: '0.75rem', marginLeft: '0.25rem' }}
+                                <button
+                                    type="button"
+                                    aria-label="Replace spotlight image"
+                                    onClick={() => fileInputRef.current?.click()}
+                                    style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: 0, border: 0, background: 'transparent', cursor: 'pointer', font: 'inherit' }}
+                                >
+                                    <img
+                                        src={imagePreview}
+                                        alt="Spotlight preview"
+                                        style={{ height: '32px', width: '48px', objectFit: 'cover', borderRadius: '3px' }}
+                                    />
+                                    <span style={{ fontSize: '0.8125rem', color: 'var(--sapTextColor, #32363a)' }}>
+                                        {initialData.spotlightImage?.filename || 'image'}
+                                    </span>
+                                </button>
+                                <button
+                                    type="button"
+                                    aria-label="Remove spotlight image"
+                                    onClick={handleRemoveImage}
+                                    style={{ padding: 0, border: 0, background: 'transparent', cursor: 'pointer', color: 'var(--sapContent_LabelColor, #6a6d70)', fontSize: '0.75rem', marginLeft: '0.25rem' }}
                                 >
                                     ✕
-                                </span>
+                                </button>
                             </FlexBox>
                         )}
                     </FlexBox>

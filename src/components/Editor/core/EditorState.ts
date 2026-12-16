@@ -559,7 +559,7 @@ function cleanCorruptedText(text: string): string {
   const leadingSpace = text.match(/^\s*/)?.[0] ?? '';
   const trailingSpace = text.match(/\s*$/)?.[0] ?? '';
   const core = cleaned.trim();
-  cleaned = core === '' ? leadingSpace : leadingSpace + core + trailingSpace;
+  cleaned = leadingSpace + core + trailingSpace;
   console.warn('[EditorState] Cleaned corrupted text:', { original: text, cleaned });
   return cleaned;
 }

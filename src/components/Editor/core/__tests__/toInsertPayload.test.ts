@@ -37,6 +37,27 @@ describe('toInsertPayload', () => {
         expect(payload.children).toEqual(['row_1']);
     });
 
+    it('snapshots column widths before a subsequent in-place resize', () => {
+        const table = createTableNode(['row_1']);
+        table.colWidths = [120, 240];
+
+        const payload = toInsertPayload(table);
+        table.colWidths[0] = 180;
+        table.colWidths.push(360);
+
+        expect(payload.colWidths).toEqual([120, 240]);
+    });
+
+    it('snapshots text formatting before a subsequent in-place edit', () => {
+        const text = createTextNode('SAP BTP', { bold: true });
+
+        const payload = toInsertPayload(text);
+        text.format.bold = false;
+        text.format.italic = true;
+
+        expect(payload.format).toEqual({ bold: true });
+    });
+
     it('keeps element fields other than parent', () => {
         const link = createLinkNode('https://help.sap.com', ['t1']);
 

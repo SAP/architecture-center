@@ -48,6 +48,15 @@ describe('deserializeState', () => {
         expect(textOf(json, 'c')).toBe('trailing ');
     });
 
+    it('keeps separating whitespace when the node contains only an artifact and edge spaces', () => {
+        const json = stateJson({ a: 'Use the', b: '/head ', c: 'SAP BTP', d: ' /body\t' });
+        const state = deserializeState(json)!;
+
+        expect((state.nodeMap.get('b') as { text: string }).text).toBe(' ');
+        expect((state.nodeMap.get('d') as { text: string }).text).toBe(' \t');
+        expect(serializeState(deserializeState(serializeState(state))!)).toBe(serializeState(state));
+    });
+
     it('loads an empty state', () => {
         const empty = createEmptyState();
         expect(deserializeState(serializeState(empty))!.nodeMap.size).toBe(empty.nodeMap.size);

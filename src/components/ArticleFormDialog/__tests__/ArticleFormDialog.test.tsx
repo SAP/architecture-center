@@ -3,6 +3,7 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import ArticleFormDialog from '..';
+import { PageMetadata } from '@site/src/store/pageDataStore';
 
 jest.mock('@site/src/context/AuthContext', () => ({
     useAuth: () => ({ user: null, token: null }),
@@ -42,20 +43,21 @@ jest.mock('@ui5/webcomponents-react', () => {
     };
 });
 
-function renderDialog() {
+function renderDialog(spotlightImage?: PageMetadata['spotlightImage']) {
+    const onDataChange = jest.fn();
     const view = render(
         <ArticleFormDialog
             open
-            initialData={{ title: 'An article', description: '', tags: [], authors: [] }}
-            onDataChange={jest.fn()}
+            initialData={{ title: 'An article', description: '', tags: [], authors: [], spotlightImage }}
+            onDataChange={onDataChange}
             onSave={jest.fn()}
             onCancel={jest.fn()}
         />
     );
     const input = view.container.querySelector<HTMLInputElement>('input[type="file"]')!;
     const openPicker = jest.spyOn(input, 'click').mockImplementation(() => {});
-    const trigger = screen.getByRole('button', { name: 'Upload a file' });
-    return { trigger, openPicker };
+    const trigger = screen.getByRole('button', { name: spotlightImage ? 'Replace spotlight image' : 'Upload a file' });
+    return { trigger, openPicker, onDataChange };
 }
 
 afterEach(() => {
@@ -82,5 +84,37 @@ describe('ArticleFormDialog keyboard upload', () => {
         await user.keyboard('{Enter}');
 
         expect(openPicker).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(['{Enter}', ' '])('lets a keyboard user replace an existing image with %s', async (key) => {
+        const user = userEvent.setup();
+        const { trigger, openPicker, onDataChange } = renderDialog({ data: 'data:image/png;base64,AA==', filename: 'spotlight.png' });
+
+        for (let index = 0; index < 10 && document.activeElement !== trigger; index++) {
+            await user.tab();
+        }
+        expect(trigger).toHaveFocus();
+        await user.keyboard(key);
+
+        expect(openPicker).toHaveBeenCalledTimes(1);
+        expect(onDataChange).not.toHaveBeenCalled();
+        expect(screen.getByAltText('Spotlight preview')).toBeInTheDocument();
+    });
+
+    it.each(['{Enter}', ' '])('lets a keyboard user remove an existing image with %s without opening the picker', async (key) => {
+        const user = userEvent.setup();
+        const { trigger, openPicker, onDataChange } = renderDialog({ data: 'data:image/png;base64,AA==', filename: 'spotlight.png' });
+        const removeButton = screen.getByRole('button', { name: 'Remove spotlight image' });
+        expect(trigger).not.toContainElement(removeButton);
+
+        trigger.focus();
+        await user.tab();
+        expect(removeButton).toHaveFocus();
+        await user.keyboard(key);
+
+        expect(onDataChange).toHaveBeenCalledWith({ spotlightImage: undefined });
+        expect(openPicker).not.toHaveBeenCalled();
+        expect(screen.queryByAltText('Spotlight preview')).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Upload a file' })).toBeInTheDocument();
     });
 });
