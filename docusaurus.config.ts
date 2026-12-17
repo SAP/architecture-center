@@ -304,12 +304,12 @@ const config: Config = {
                             value: '<strong class="navbar-dropdown-header">Discover the site</strong>',
                         },
                         {
-                            label: 'News Articles (cards)',
+                            label: 'Lastest News',
                             to: '/news-all',
                             className: 'navbar-icon-newspaper',
                         },
                         {
-                            label: 'Reference Architectures (cards)',
+                            label: 'Latest Reference Architectures',
                             to: '/ref-arch-updates',
                             className: 'navbar-icon-documents',
                         },
