@@ -8,7 +8,7 @@ The proposed baseline is **consent-gated, cookieless analytics with minimal coll
 
 These are conservative design choices, not settings that GDPR universally mandates or a guarantee of legal compliance. We must assess the applicable laws, lawful basis, and organisational obligations separately. We must not assume that France's CNIL consent exemption applies internationally.
 
-**M01–M10 are reported configured and intended to be followed.** They are recorded as **Applied** based on the contributor's report, not an independent audit. The exact saved values, environment, and effective behaviour still need verification; M04's saved referrer option also needs confirmation against the separate deviation R01. Other entries remain proposals unless their application record states otherwise. An entry without an application record must not be interpreted as applied, verified, or absent from the existing configuration.
+**M01–M10 are reported configured and intended to be followed.** They are recorded as **Applied** based on the contributor's report, not an independent audit. The saved values, environment, and effective behaviour still need verification. For M04, the contributor has now reported applying the domain-only referrer setting documented in R01. Other entries remain proposals unless their application record states otherwise. An entry without an application record must not be interpreted as applied, verified, or absent from the existing configuration.
 
 ## Environment and responsibility
 
@@ -35,7 +35,7 @@ Menu names and available controls can vary by Matomo version.
 | M01 | IP masking | Enabled; mask **3 bytes** | **Administration > Privacy > Anonymize data**. Reduces location precision and identifiability. Consider full masking if geography is unnecessary. |
 | M02 | Use masked IP when enriching visits | **Yes** | Same screen. Avoid using the full IP for geolocation and the visit-hash calculation. |
 | M03 | Force tracking without cookies | **On** | Same screen; requires Matomo 5 or newer. This setting affects **all websites in the instance**, not only this site. Essential consent/opt-out preference cookies are a separate consideration. |
-| M04 | Referrer information | **Don't record the referrer URL but still detect the type of referrer** | Same screen, under **Anonymize referrer**. This remains the original privacy baseline. The separate temporary deviation R01 records our preference to retain URL detail for now. Campaign information is not removed by this setting; also follow W02. |
+| M04 | Referrer information | **Don't record the referrer URL but still detect the type of referrer** | Same screen, under **Anonymize referrer**. This remains the original privacy baseline; the separate temporary deviation R01 is reported applied instead, retaining only the referrer domain. Campaign information is not removed by this setting; also follow W02. |
 | M05 | Raw visitor-data retention | Delete after **90 days**; purge **daily** | Same screen, under **Regularly delete old raw data**. A proposed starting period for troubleshooting and report processing, not a legal allowance. Shorten if unnecessary. |
 | M06 | Aggregated report retention | **13 months** initially | Same screen, under **Delete old aggregated report data**. Supports roughly one year of comparisons. Review any "keep" exceptions so labelled reports do not remain indefinitely unintentionally. |
 | M07 | Visits Log and Visitor Profiles | **Turn both off** | **Administration > Websites > Manage > Edit**, or globally under **System > General settings > Live**. Prefer audience reports over inspecting individuals. |
@@ -70,7 +70,7 @@ The planned scope is page views, content popularity, and Draw.io download clicks
 
 ## Planned additions and decisions
 
-The following intentions are documented for future implementation. Neither download tracking nor the revised referrer configuration has been applied or verified as part of this document.
+D01 remains a proposal in this record. The domain-only referrer configuration in R01 is now reported applied. Neither entry is independently verified.
 
 ### D01: Draw.io download clicks
 
@@ -84,23 +84,31 @@ Track clicks on our public `.drawio` download links to understand which architec
 - **Matomo mechanism:** consider targeted native download tracking with `trackLink(..., 'download')`, or a fixed event such as `drawio_download_click`. Choose one mechanism to avoid double counting. `.drawio` is not in Matomo's documented default download-extension list; automatic tracking would require explicit configuration.
 - **Transparency:** ensure the privacy notice covers download interactions before rollout.
 
-## Planned deviations from the initial privacy baseline
+## Deviations from the initial privacy baseline
 
-### R01: Temporarily retain referrer URLs
+### R01: Temporarily retain referrer domains
 
-**Decision:** we intentionally deviate from the initial referrer privacy baseline because we want to see the actual referring URLs for now, to understand which source pages bring visitors to our content. This is a temporary preference, not a claim that collecting referrer URLs is required or anonymous.
+**Decision:** we intentionally deviate from the initial referrer privacy baseline because we want to see which source websites bring visitors to our content for now. We need only the referrer **host/domain**, not its path or query parameters. This is a temporary preference, not a claim that collecting referrer domains is required or anonymous.
 
 - **Original baseline (M04):** do not record the referrer URL; detect only the type of referrer.
-- **Preferred deviation:** select **Remove query parameters from referrer URL** under **Administration > Privacy > Anonymize data > Anonymize referrer**. Retain the available **domain and path**, with query parameters and fragments removed.
-- **Implementation status:** proposed; not applied or verified. W02 still applies, together with the safeguards below.
-- **Review:** record an owner and review date when applying this deviation. Revisit whether URL detail is still useful and return to M04 if it is no longer justified.
+- **Applied deviation (reported):** **Keep only the domain of a referrer URL** under **Administration > Privacy > Anonymize data > Anonymize referrer**. Retain the available hostname, including subdomains, without the path, query parameters, or fragment.
+- **Implementation status:** **Applied**, based on the contributor's report on **2026-12-17**; not independently verified. W02 still applies, together with the safeguards below.
+- **Review:** record an owner and review date. Revisit whether domain detail is still useful and return to M04 if it is no longer justified.
+
+Example:
+
+| Incoming referrer | Retained referrer |
+| --- | --- |
+| `https://source.example/public-article?campaign=123#section` | `https://source.example/` |
+
+The earlier R01 proposal would also have retained `/public-article`. That proposal is superseded: the current decision is **domain only**.
 
 Safeguards and limitations:
 
-- For example, retain `https://source.example/public-article`, not its query string or fragment. Any future collection of referrer query parameters needs a separate, justified decision.
-- This is more revealing than the original type-only proposal. External URL paths can contain names, account identifiers, private document references, or sensitive topics even after query removal. Assess this risk and define exclusions or redaction for known sensitive domains/paths before rollout; do not treat the resulting URLs as inherently anonymous.
-- Sanitise before transmission where possible, not only before storage in Matomo. Continue consent-gating, restricted access, and the proposed retention periods. Ensure the privacy notice describes this collection.
-- Browser and source-site `Referrer-Policy` settings may provide only an origin or no referrer at all, particularly for cross-origin navigation. Matomo cannot recover a source path that was never provided. Do not weaken referrer privacy protections merely to obtain richer analytics.
+- Any future collection of referrer paths or query parameters needs a separate, justified decision.
+- Domain-only retention is less detailed than the earlier domain-and-path proposal, but still more detailed than the original type-only baseline. A hostname or subdomain can itself contain personal information; review known sensitive hosts rather than treating domain-only data as inherently anonymous.
+- The Matomo setting controls retained referrer data; it does not prove that full URLs were never transmitted or captured in infrastructure logs. Minimise referrers before transmission where possible, as described in W02. Continue consent-gating, restricted access, and the proposed retention periods. Ensure the privacy notice describes this collection.
+- Browser and source-site `Referrer-Policy` settings may provide only an origin or no referrer at all. Accept missing referrers and do not weaken referrer privacy protections merely to obtain richer analytics.
 - Verify external entry referrers and internal single-page-app navigation separately. Do not confuse a previous internal page with the external source of a visit.
 
 ## Website controls that Matomo settings alone cannot provide
@@ -108,7 +116,7 @@ Safeguards and limitations:
 | ID | Control | Proposed baseline |
 | --- | --- | --- |
 | W01 | Consent before analytics | For a straightforward international policy, do not send analytics until the visitor explicitly opts in. Use `requireConsent` before tracking calls, or prevent tracker activation until consent. Do not rely only on `requireCookieConsent`: it still permits analytics requests before consent. |
-| W02 | Sanitisation before transmission | Send canonical public page URLs. Drop query parameters unless specifically approved, and remove personal/authentication/session/ad identifiers. Review titles, referrers, and event labels for personal information. If R01 is implemented, apply its additional referrer exclusions/redaction and remove queries/fragments. Filtering before transmission also reduces exposure in server/proxy logs. |
+| W02 | Sanitisation before transmission | Send canonical public page URLs. Drop query parameters unless specifically approved, and remove personal/authentication/session/ad identifiers. Review titles, referrers, and event labels for personal information. For R01, minimise referrers to domain only before transmission where possible, removing paths, queries, and fragments and reviewing sensitive hostnames. Filtering before transmission also reduces exposure in server/proxy logs. |
 | W03 | Browser feature detection | Call `disableBrowserFeatureDetection` before tracking. Avoid collecting browser resolution and plugin capabilities unnecessarily, and do not replace cookies with a custom persistent fingerprint. |
 | W04 | Visitor choices | Provide straightforward acceptance and refusal, with no preselected analytics consent. Offer accessible withdrawal, remember the choice appropriately, and stop tracking after withdrawal, including across navigation and reloads. |
 
@@ -157,7 +165,7 @@ M01–M10 are recorded as **Applied** following the contributor's report that th
 | M01 | Applied | Reported configured against the masking proposal; saved value to confirm | Instance/environment to confirm | Reported 2026-12-16; owner to record | Contributor report; intended to follow M01. Verify masking level and stored data. | To record |
 | M02 | Applied | Reported configured against the masked-IP enrichment proposal; saved value to confirm | Instance/environment to confirm | Reported 2026-12-16; owner to record | Contributor report; intended to follow M02. Verify use of the masked IP for enrichment. | To record |
 | M03 | Applied | Reported configured against the cookieless proposal; saved value to confirm | Instance/environment to confirm; setting is instance-wide | Reported 2026-12-16; owner to record | Contributor report; intended to follow M03. Verify the setting and absence of analytics identification cookies. | To record |
-| M04 | Applied | Referrer setting reported configured; exact option to confirm | Instance/environment to confirm | Reported 2026-12-16; owner to record | Contributor report; intended to follow the referrer decision. Confirm whether the saved option matches M04's original baseline or the separate R01 deviation. | To record |
+| M04 | Applied | Keep only the domain of a referrer URL (reported; R01 overrides the original baseline) | Instance/environment to confirm | Updated report 2026-12-17; owner to record | Contributor reports changing the setting to domain only. Verify the retained data; frontend sanitisation and infrastructure logs remain separate checks. | To record |
 | M05 | Applied | Raw-data retention reported configured; saved period/schedule to confirm | Instance/environment to confirm | Reported 2026-12-16; owner to record | Contributor report; intended to follow M05. Verify the 90-day proposal, daily purge schedule, and successful execution. | To record |
 | M06 | Applied | Aggregated-report retention reported configured; saved period/exceptions to confirm | Instance/environment to confirm | Reported 2026-12-16; owner to record | Contributor report; intended to follow M06. Verify the 13-month proposal and any retention exceptions. | To record |
 | M07 | Applied | Visits Log/Visitor Profile settings reported configured; saved options to confirm | Instance/environment and global/site scope to confirm | Reported 2026-12-16; owner to record | Contributor report; intended to follow M07. Verify restrictions through the interface and relevant APIs. | To record |
@@ -165,7 +173,7 @@ M01–M10 are recorded as **Applied** following the contributor's report that th
 | M09 | Applied | Site search tracking disabled (reported) | Website/environment to confirm | Reported 2026-12-16; owner to record | Contributor report; intended to follow M09. Verify the saved site-search option; frontend omission of search terms must be checked separately. | To record |
 | M10 | Applied | Not an Ecommerce site (reported) | Website/environment to confirm | Reported 2026-12-16; owner to record | Contributor report; intended to follow M10. Verify the saved ecommerce option; frontend omission of ecommerce calls must be checked separately. | To record |
 | D01 | Proposed | Not recorded | To record | To record | Planned: targeted, consent-gated `.drawio` download clicks. Not implemented or verified. | To record |
-| R01 | Proposed | Not recorded | To record | To record | Temporary deviation from M04: we want actual referrer URLs for now. Retain available domain/path without queries/fragments; privacy review and sanitisation still needed. Not applied or verified. | To record |
+| R01 | Applied | Keep only the domain of a referrer URL (reported) | Instance/environment to confirm | Reported 2026-12-17; owner to record | Temporary deviation from M04: retain the available host/domain, not paths, queries, or fragments. Contributor reports the setting applied; independent verification and frontend sanitisation are still pending. | To record |
 
 ### Verification checklist
 
@@ -179,7 +187,7 @@ These checks have **not** been performed as part of writing this document.
 - [ ] No analytics identification cookies are created under the cookieless baseline.
 - [ ] Withdrawal stops tracking and remains effective across navigation and reloads.
 - [ ] Tracking payloads and stored data do not contain prohibited query parameters, identifiers, sensitive search text, or personal titles/event labels.
-- [ ] If R01 is implemented, referrer reporting retains available source domains/paths, removes queries/fragments, and applies the agreed sensitive-domain/path handling.
+- [ ] Referrer reporting under R01 retains only available source hostnames, including subdomains, removes paths/queries/fragments, and applies the agreed sensitive-host handling.
 - [ ] External entry referrers and internal navigation have been checked separately; missing paths due to browser policies are not reconstructed.
 - [ ] IP masking and use of the masked IP for visit enrichment are configured and checked.
 - [ ] Visits Logs and Visitor Profiles are unavailable through both the interface and relevant APIs.
