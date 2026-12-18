@@ -38,6 +38,8 @@ contributors:
   - mar-hol
   - JanS20
   - vikas-thimmiaha
+  - ganeesin
+  - muthmano-pixel
 discussion: 
 last_update:
   author: kay-schmitteckert
