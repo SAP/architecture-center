@@ -359,7 +359,7 @@ const config: Config = {
                         },
                         {
                             label: 'AI Native Architecture Advisor',
-                            href: 'https://skills.cloud.sap/plugins/SAP/ai-native-architecture-advisor/ai-native-architecture-advisor',
+                            href: 'https://sap.github.io/ai-native-architecture-advisor/',
                             className: 'navbar-icon-da',
                         },
                         {
