@@ -23,7 +23,7 @@ unlisted: false
 contributors:
 last_update:
   author: cernus76
-  date: 2026-10-20
+  date: 2026-11-25
 ---
 
 Front Matter plays a crucial role in reference architectures. It defines key aspects such as SEO details, along with essential technical information like the slug (URL), sidebar position, and the date of the last update.
@@ -70,7 +70,8 @@ The front matter starts and ends with `---`.
 
 ## `id` 
 
-* Each page receives an `id`. 
+* Each document (`readme.md`) receives a unique `id`, including documents nested within a reference architecture.
+* A drawio download filename includes the unique ID of its corresponding document. For example, a diagram belonging to a nested document with `id: a06a95` is emitted as `<name>-a06a95-<hash>.drawio`.
 
 This `id` is structured as the following:
 
@@ -143,7 +144,7 @@ Your title should not be longer than **60** characters.
 :::
 
 :::warning Do not use a `#` heading for the title
-Because the title is taken from the `title:` field above, your Markdown body must **not** contain a level-1 `#` heading, it would produce a second, duplicate page title. Start your body headings at `##` (level 2) and go deeper from there. This is enforced by the [H1 Title check](08-Automated-Checks/14-check-h1-title.md), which fails the pull request if a `#` heading is found.
+Because the title is taken from the `title:` field above, your Markdown body must **not** contain a level-1 `#` heading, it would produce a second, duplicate page title. Start your body headings at `##` (level 2) and go deeper from there. This is enforced by the [H1 Title check](08-Automated-Checks/01-Front-Matter/05-check-h1-title.md), which fails the pull request if a `#` heading is found.
 :::
 
 ***

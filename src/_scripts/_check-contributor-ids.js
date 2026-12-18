@@ -29,7 +29,7 @@
 const fs = require('fs');
 const path = require('path');
 const glob = require('glob');
-const matter = require('gray-matter');
+const { parseYamlFrontMatter } = require('./_yaml-frontmatter');
 
 const DOCS_GLOB = 'docs/**/*.{md,mdx}';
 const repoRoot = path.join(__dirname, '../..');
@@ -175,7 +175,7 @@ function main() {
     const raw = fs.readFileSync(abs, 'utf8');
     let data;
     try {
-      ({ data } = matter(raw));
+      ({ data } = parseYamlFrontMatter(raw));
     } catch {
       // A front-matter parse error is out of scope here; the front-matter checks report it.
       continue;
@@ -203,7 +203,7 @@ function main() {
       for (const m of findings) summary.push(`- ${m}`);
       summary.push('');
     }
-    summary.push('📖 How to fix (replace the ID with the GitHub username): https://architecture.learning.sap.com/docs/community/automated-checks/contributor-ids');
+    summary.push('📖 How to fix (replace the ID with the GitHub username): https://architecture.learning.sap.com/docs/community/automated-checks/front-matter/contributor-ids');
   }
   const summaryText = summary.join('\n');
 

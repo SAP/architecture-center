@@ -1,21 +1,14 @@
 import React, { JSX } from 'react';
 import { Title, Text } from '@ui5/webcomponents-react';
 import { techDomain } from '../constant/constants';
+import { domainIcons, highlightedDomains, partnerLogos, domainCardDescription } from '../constant/domainPresentation';
 import Link from '@docusaurus/Link';
 import useBaseUrl from '@docusaurus/useBaseUrl';
-import { FaBrain, FaCode, FaDatabase, FaNetworkWired, FaShieldAlt } from 'react-icons/fa';
+import { FaCode } from 'react-icons/fa';
 import { useSidebarFilterStore } from '@site/src/store/sidebar-store';
 import { useColorMode } from '@docusaurus/theme-common';
 import { useHistory } from '@docusaurus/router';
 import styles from './TechnologyDomainSection.module.css';
-
-const iconMap: Record<string, JSX.Element> = {
-    'ai': <FaBrain />,
-    'appdev': <FaCode />,
-    'data': <FaDatabase />,
-    'integration': <FaNetworkWired />,
-    'opsec': <FaShieldAlt />,
-};
 
 interface DomainCardProps {
     domain: {
@@ -28,7 +21,7 @@ interface DomainCardProps {
 
 function DomainCard({ domain, onNavigationStart }: DomainCardProps): JSX.Element {
     const docsUrl = useBaseUrl('/docs/ref-arch');
-    const isHighlighted = domain.id === 'ai' || domain.id === 'data';
+    const isHighlighted = highlightedDomains.has(domain.id);
 
     const handlePointerDown = () => {
         onNavigationStart();
@@ -41,11 +34,11 @@ function DomainCard({ domain, onNavigationStart }: DomainCardProps): JSX.Element
             onPointerDown={handlePointerDown}
         >
             <div className={styles.domainIcon}>
-                {iconMap[domain.id] || <FaCode />}
+                {domainIcons[domain.id] || <FaCode />}
             </div>
             <h3 className={styles.domainTitle}>{domain.title}</h3>
             <p className={styles.domainDescription}>
-                Explore architectures and best practices for {domain.title.toLowerCase()}
+                {domainCardDescription(domain.title)}
             </p>
             <span className={styles.viewLink}>
                 <span className={styles.viewLinkText}>View Architectures</span>
@@ -57,54 +50,20 @@ function DomainCard({ domain, onNavigationStart }: DomainCardProps): JSX.Element
 
 interface LogoItem {
     name: string;
-    lightImg: string;
-    darkImg?: string;
-    filter?: {
-        partners?: string[];
-        techDomains?: string[];
-    };
+    // Partner id into the shared `partnerLogos` / `techPartners` maps.
+    id: string;
 }
 
+// Carousel order is intentional (visual); image filenames and the partner filter
+// are derived from the shared partnerLogos map so they can't drift from the tiles.
 const logos: LogoItem[] = [
-    {
-        name: 'NVIDIA',
-        lightImg: 'AC_nvidia_logo_light.webp',
-        darkImg: 'AC_nvidia_logo_dark.webp',
-        filter: { partners: ['nvidia'] },
-    },
-    {
-        name: 'Microsoft',
-        lightImg: 'AC_microsoft_logo.webp',
-        filter: { partners: ['azure'] },
-    },
-    {
-        name: 'IBM',
-        lightImg: 'AC_ibm_logo.webp',
-        filter: { partners: ['ibm'] },
-    },
-    {
-        name: 'Google',
-        lightImg: 'AC_google_logo.webp',
-        filter: { partners: ['gcp'] },
-    },
-    {
-        name: 'Databricks',
-        lightImg: 'AC_databricks_logo_light.webp',
-        darkImg: 'AC_databricks_logo_dark.webp',
-        filter: { partners: ['databricks'] },
-    },
-    {
-        name: 'Amazon',
-        lightImg: 'AC_amazon_logo_light.webp',
-        darkImg: 'AC_amazon_logo_dark.webp',
-        filter: { partners: ['aws'] },
-    },
-    {
-        name: 'Snowflake',
-        lightImg: 'AC_snowflake_logo_light.webp',
-        darkImg: 'AC_snowflake_logo_dark.webp',
-        filter: { partners: ['snowflake'] },
-    },
+    { name: 'NVIDIA', id: 'nvidia' },
+    { name: 'Microsoft', id: 'azure' },
+    { name: 'IBM', id: 'ibm' },
+    { name: 'Google', id: 'gcp' },
+    { name: 'Databricks', id: 'databricks' },
+    { name: 'Amazon', id: 'aws' },
+    { name: 'Snowflake', id: 'snowflake' },
 ];
 
 export default function TechnologyDomainSection(): JSX.Element {
@@ -142,18 +101,22 @@ export default function TechnologyDomainSection(): JSX.Element {
     const getImg = (name: string) => `${imgBaseUrl}${name}`;
 
     function renderLogo(item: LogoItem, idx: number, isDuplicate = false) {
-        const imgSrc = colorMode === 'dark' && item.darkImg ? getImg(item.darkImg) : getImg(item.lightImg);
+        const logo = partnerLogos[item.id];
+        // Guard the shared-map lookup so a missing/renamed id degrades gracefully
+        // instead of throwing and taking down the whole section (parity with ViewpointTiles).
+        if (!logo) return null;
+        const imgSrc = colorMode === 'dark' && logo.dark ? getImg(logo.dark) : getImg(logo.light);
         const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
             e.preventDefault();
 
-            const partners = item.filter?.partners ?? [];
+            const partners = [item.id];
 
             // Set the global store - only partners filter now
-            if (partners.length) setPartners(partners);
+            setPartners(partners);
 
             // Build query string - only partners
             const params = new URLSearchParams();
-            if (partners.length) params.set('partners', partners.join(','));
+            params.set('partners', partners.join(','));
 
             history.push(`${docsUrl}?${params.toString()}`);
         };

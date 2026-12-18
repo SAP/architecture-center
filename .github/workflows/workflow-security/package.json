@@ -1,0 +1,9 @@
+{
+  "name": "architecture-center-workflow-security",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Isolated YAML parser for the CI-02 and CI-04 workflow security checks.",
+  "dependencies": {
+    "yaml": "2.9.1"
+  }
+}

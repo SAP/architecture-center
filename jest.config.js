@@ -22,6 +22,7 @@ module.exports = {
         '^.+\\.tsx?$': ['ts-jest', {
             tsconfig: {
                 jsx: 'react',
+                resolveJsonModule: true,
                 esModuleInterop: true,
             },
         }],

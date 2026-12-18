@@ -623,6 +623,19 @@ a.menu__link--sublist-caret {
     -webkit-text-fill-color: transparent;
 }
 
+/* More breathing room between navbar dropdown rows */
+.navbar .dropdown__menu .dropdown__link {
+    padding-top: 0.45rem;
+    padding-bottom: 0.45rem;
+}
+
+/* Extra vertical space above and below dropdown section headers */
+.navbar-dropdown-header {
+    display: block;
+    margin-top: 0.85rem;
+    margin-bottom: 0.5rem;
+}
+
 /* Default dark background to prevent FOUC */
 html,
 body,
@@ -994,6 +1007,57 @@ table thead {
 html[data-theme='light'] .navbar-item-github {
     background: url('/img/github-mark.svg') no-repeat center;
     background-size: contain;
+}
+
+/* UI5 dropdown icons: one shared box; each class only supplies its mask image.
+   CSS mask + currentColor makes every icon follow its text color in both themes.
+   Change the size or gap here once and it applies to every icon. */
+[class*="navbar-icon-"]::before {
+    content: '';
+    display: inline-block;
+    width: 1.25em;
+    height: 1.25em;
+    margin-right: 0.75em;
+    vertical-align: -0.25em;
+    background-color: currentColor;
+    -webkit-mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+    -webkit-mask-size: contain;
+    mask-repeat: no-repeat;
+    mask-position: center;
+    mask-size: contain;
+}
+
+.navbar-icon-group::before { -webkit-mask-image: url('/img/ui5-group.svg'); mask-image: url('/img/ui5-group.svg'); }
+.navbar-icon-newspaper::before { -webkit-mask-image: url('/img/ui5-newspaper.svg'); mask-image: url('/img/ui5-newspaper.svg'); }
+.navbar-icon-documents::before { -webkit-mask-image: url('/img/ui5-documents.svg'); mask-image: url('/img/ui5-documents.svg'); }
+.navbar-icon-write-new-document::before { -webkit-mask-image: url('/img/ui5-write-new-document.svg'); mask-image: url('/img/ui5-write-new-document.svg'); }
+.navbar-icon-da::before { -webkit-mask-image: url('/img/ui5-da.svg'); mask-image: url('/img/ui5-da.svg'); }
+.navbar-icon-ai::before { -webkit-mask-image: url('/img/ui5-ai.svg'); mask-image: url('/img/ui5-ai.svg'); }
+.navbar-icon-bbyd-active-sales::before { -webkit-mask-image: url('/img/ui5-bbyd-active-sales.svg'); mask-image: url('/img/ui5-bbyd-active-sales.svg'); }
+.navbar-icon-map-3::before { -webkit-mask-image: url('/img/ui5-map-3.svg'); mask-image: url('/img/ui5-map-3.svg'); }
+.navbar-icon-people-connected::before { -webkit-mask-image: url('/img/ui5-people-connected.svg'); mask-image: url('/img/ui5-people-connected.svg'); }
+.navbar-icon-enablement::before { -webkit-mask-image: url('/img/ui5-enablement.svg'); mask-image: url('/img/ui5-enablement.svg'); }
+.navbar-icon-switch-views::before { -webkit-mask-image: url('/img/ui5-switch-views.svg'); mask-image: url('/img/ui5-switch-views.svg'); }
+
+/* Decorative leading arrow for SAP Viewpoints child links.
+   Kept in CSS (not the label text) so screen readers don't announce it. */
+.navbar-arrow-link::before {
+    content: '→';
+    margin-right: 0.5em;
+}
+
+/* When a dropdown item is active (current page), make the icon render the START
+   of the same premium gradient the text uses. Scaling the gradient far wider than
+   the icon and anchoring it left means the icon shows the gradient's origin hue,
+   which is where the text's left edge begins, so icon + text read as ONE continuous
+   sweep rather than two separate gradients. */
+.dropdown__link--active[class*="navbar-icon-"]::before {
+    background-color: transparent;
+    background-image: var(--gradient-premium);
+    background-size: 1000% 100%;
+    background-position: left center;
+    background-repeat: no-repeat;
 }
 
 /* Default dark mode styling for layout (before JS sets data-theme) */
@@ -1731,6 +1795,10 @@ html[data-theme='dark'] .homepage-main {
 /* Full-page scroll - hide navbar shadow and adjust layout */
 .homepage-main {
     position: relative;
+    /* Own stacking context so the hero's fixed aurora background (z-index -1)
+       paints above this element's gradient but behind all section content,
+       keeping the effect visible across the whole page while scrolling. */
+    isolation: isolate;
 }
 
 /* Footer should snap as part of the last section */

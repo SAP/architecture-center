@@ -32,6 +32,13 @@
     transform: translateY(0);
 }
 
+.newRefArchButton:focus-visible,
+.documentButton:focus-visible,
+.addSubPageButton:focus-visible {
+    outline: 2px solid var(--ifm-color-primary);
+    outline-offset: 2px;
+}
+
 .documentsList {
     flex: 1;
     overflow-y: auto;
@@ -64,7 +71,7 @@
 .sectionDivider {
     height: 1px;
     background-color: var(--ifm-color-emphasis-300);
-    margin: 12px 10px 4px 10px;
+    margin: 16px 10px;
 }
 
 .sharedSection {
@@ -105,11 +112,8 @@
 .navItem {
     font-size: 14px;
     color: var(--ifm-font-color-base);
-    padding: 6px 10px;
     border-radius: 5px;
-    cursor: pointer;
     transition: background-color 0.2s ease, color 0.2s ease;
-    overflow: hidden;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -120,10 +124,31 @@
 }
 
 .navItem.active {
-    color: white;
+    color: var(--ifm-font-color-base);
     font-weight: 600;
-    background: var(--gradient-premium);
+    background-color: var(--ifm-color-emphasis-200);
     border-radius: 8px;
+}
+
+.navItem.active .documentButton:focus-visible,
+.navItem.active .addSubPageButton:focus-visible {
+    outline-color: white;
+}
+
+.documentButton {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    padding: 6px 10px;
+    color: inherit;
+    background: transparent;
+    border: 0;
+    border-radius: inherit;
+    cursor: pointer;
+    font: inherit;
+    font-weight: inherit;
+    text-align: left;
 }
 
 .rootItem {
@@ -167,7 +192,9 @@
     border: none;
     color: inherit;
     cursor: pointer;
-    padding: 0;
+    padding: 4px;
+    margin-right: 6px;
+    border-radius: 4px;
     opacity: 0;
     transition: opacity 0.2s ease;
     flex-shrink: 0;
@@ -178,7 +205,8 @@
 }
 
 .navItem:hover .addSubPageButton,
-.navItem.active .addSubPageButton {
+.navItem.active .addSubPageButton,
+.navItem:focus-within .addSubPageButton {
     opacity: 1;
 }
 
@@ -221,4 +249,59 @@
     display: flex;
     gap: 12px;
     justify-content: flex-end;
+}
+
+.sectionGroup {
+    margin-bottom: 4px;
+}
+
+.sectionToggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 12px 14px;
+    background: linear-gradient(57.5deg, rgba(70, 91, 229, 0.2) 0%, rgba(205, 0, 190, 0.2) 100%);
+    border: 1px solid rgba(150, 80, 210, 0.25);
+    border-radius: 10px;
+    color: var(--ifm-font-color-base);
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: normal;
+    text-transform: none;
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.15s ease;
+    text-align: left;
+    margin-bottom: 4px;
+}
+
+.sectionToggle:hover {
+    background: linear-gradient(57.5deg, rgba(70, 91, 229, 0.35) 0%, rgba(205, 0, 190, 0.35) 100%);
+    transform: translateY(-1px);
+}
+
+.chevronIcon {
+    flex-shrink: 0;
+    transition: transform 0.2s ease;
+    transform: rotate(-90deg);
+}
+
+.chevronExpanded {
+    transform: rotate(0deg);
+}
+
+.sectionContent {
+    padding-left: 4px;
+}
+
+.sharedWithMeHeader {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: var(--ifm-color-emphasis-500);
+    padding: 10px 10px 4px 10px;
 }
