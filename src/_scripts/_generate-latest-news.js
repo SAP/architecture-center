@@ -56,7 +56,11 @@ const files = fs.readdirSync(blogDir)
             permalink = `/news/${year}/${month}/${day}/${slug}`;
         }
         
-        const authors = frontMatter.authors || [];
+        // Docusaurus accepts `authors` as an array, a single handle string, or
+        // a single inline author object. Normalize to an array so .map() is safe
+        // and one post using single-author metadata cannot break the whole build.
+        const rawAuthors = frontMatter.authors || [];
+        const authors = Array.isArray(rawAuthors) ? rawAuthors : [rawAuthors];
 
         return {
             id: file.replace('.md', ''),
