@@ -210,6 +210,7 @@ test('JSON generators and the feed preserve benign metadata, dates and body exce
         }]);
         assert.deepEqual(JSON.parse(readFileSync(join(root, 'src/data/latest-news.json'), 'utf8')), [{
             id: '2026-11-30-safe-news', title, description, date: '2026-11-30', authors: ['octocat'],
+            authorNames: ['octocat'],
             permalink: '/news/2026/11/30/safe-news', image: null, formattedDate: 'November 30, 2026',
         }]);
         const rss = await runFeed();

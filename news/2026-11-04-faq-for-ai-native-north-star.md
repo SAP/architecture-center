@@ -3,6 +3,7 @@ title: FAQ for the AI Native North Star Architecture
 description: Accompanying the update of the AI Native North Star Architecture, we also publish a collection of frequently asked questions.
 keywords: ["ai native", "north star", "architecture", "architecture center", "sap", "FAQ"]
 hide_table_of_contents: false
+spotlight_image: img/2026-11-04/nsa_2026_external.png
 authors: [AdiPleyer]
 date: 2026-11-04
 ---
