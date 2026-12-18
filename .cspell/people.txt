@@ -135,3 +135,41 @@ Petroni
 
 # GitHub's canonical example account (used in documentation examples)
 octocat
+
+# GitHub handles (contributor thank-you lists in news articles)
+Ajay
+Nayak
+aknoeller
+alphageek
+andrroth
+aravindv
+bernhardthimmel
+Lenschow
+davbizer
+dermats
+Dhawal
+hobru
+marvinkl
+marvinklose
+mgnther
+micinit
+modood
+alvi
+mponce
+dziwisch
+Nuernberger
+perbernhardt
+rameshvaranganti
+raymondyao
+sundar
+aldapooh
+buech
+hterminasyan
+jasoncwluo
+madankumarpichamuthu
+xammaxx
+Altivate
+Vitor
+Coelho
+sedacrivity
+Naguco

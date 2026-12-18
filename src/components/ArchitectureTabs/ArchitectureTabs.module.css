@@ -178,10 +178,10 @@
 }
 
 .iconContainer {
-    width: 72px;
-    height: 72px;
+    width: 56px;
+    height: 56px;
     background: var(--gradient-primary);
-    border-radius: 20px;
+    border-radius: 16px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -190,9 +190,9 @@
 }
 
 .icon {
-    font-size: 2.5rem;
-    width: 2.5rem;
-    height: 2.5rem;
+    font-size: 1.9rem;
+    width: 1.9rem;
+    height: 1.9rem;
     color: white;
 }
 
@@ -258,6 +258,28 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: normal;
+}
+
+/* Spotlight meta row: "on [date] by [author]", italic, left aligned. */
+.spotlightMeta {
+    display: block;
+    margin-bottom: 16px;
+    font-size: 0.9375rem;
+    font-style: italic;
+    line-height: 1.4;
+    color: var(--ifm-color-content-secondary);
+    white-space: normal;
+}
+
+.spotlightMeta strong {
+    display: inline;
+    font-weight: 600;
+    font-style: italic;
+    color: var(--ifm-color-content);
+    -webkit-line-clamp: none;
+    line-clamp: none;
+    overflow: visible;
+    margin: 0;
 }
 
 .actionWrapper {
@@ -403,14 +425,14 @@
     }
 
     .iconContainer {
-        width: 60px;
-        height: 60px;
+        width: 48px;
+        height: 48px;
     }
 
     .icon {
-        font-size: 2rem;
-        width: 2rem;
-        height: 2rem;
+        font-size: 1.6rem;
+        width: 1.6rem;
+        height: 1.6rem;
     }
 
     .loginBadge {

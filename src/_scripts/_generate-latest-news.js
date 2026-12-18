@@ -5,11 +5,30 @@
 
 const fs = require('fs');
 const path = require('path');
+const yaml = require(require.resolve('js-yaml', { paths: [require.resolve('front-matter')] }));
 const { parseYamlFrontMatter } = require('./_yaml-frontmatter');
 
 // Read all blog post files
 const blogDir = path.join(__dirname, '../../news');
 const outputPath = path.join(__dirname, '../data/latest-news.json');
+
+// Load the author directory so we can resolve handles (e.g. "AdiPleyer") to
+// their display names (e.g. "Adi Pleyer") for the landing page spotlight.
+const authorsPath = path.join(blogDir, 'authors.yml');
+const safeSchema = yaml.DEFAULT_SAFE_SCHEMA || yaml.DEFAULT_SCHEMA;
+let authorsMap = {};
+try {
+    authorsMap = yaml.load(fs.readFileSync(authorsPath, 'utf-8'), { schema: safeSchema }) || {};
+} catch (e) {
+    console.warn(`Could not load authors.yml: ${e.message}`);
+}
+
+// Resolve an author handle to its display name, falling back to the handle.
+// Handles may occasionally be inline objects ({ name, ... }) instead of strings.
+const resolveAuthorName = (handle) => {
+    if (handle && typeof handle === 'object') return handle.name || '';
+    return (authorsMap[handle] && authorsMap[handle].name) || handle;
+};
 
 // Ensure the data directory exists
 const dataDir = path.dirname(outputPath);
@@ -37,12 +56,19 @@ const files = fs.readdirSync(blogDir)
             permalink = `/news/${year}/${month}/${day}/${slug}`;
         }
         
+        // Docusaurus accepts `authors` as an array, a single handle string, or
+        // a single inline author object. Normalize to an array so .map() is safe
+        // and one post using single-author metadata cannot break the whole build.
+        const rawAuthors = frontMatter.authors || [];
+        const authors = Array.isArray(rawAuthors) ? rawAuthors : [rawAuthors];
+
         return {
             id: file.replace('.md', ''),
             title: frontMatter.title || 'Untitled',
             description: frontMatter.description || '',
             date: date || frontMatter.date || new Date().toISOString().split('T')[0],
-            authors: frontMatter.authors || [],
+            authors: authors,
+            authorNames: authors.map(resolveAuthorName),
             permalink: permalink,
             image: frontMatter.spotlight_image || frontMatter.image || null,
         };
