@@ -5,6 +5,7 @@ import ScrollStops from '../components/ScrollStops/ScrollStops';
 import { useAuth } from '../context/AuthContext';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import latestNewsData from '../data/latest-news.json';
+import styles from '../components/ArchitectureTabs/ArchitectureTabs.module.css';
 
 // Dynamically import all images from news/img folder (including subdirectories)
 // @ts-ignore - require.context is a webpack feature
@@ -42,6 +43,9 @@ export default function ArchitectureTabsSection(): JSX.Element {
         // Get the latest article
         const latestArticle = latestNewsData[0];
 
+        // Author display name(s), resolved from authors.yml at build time.
+        const authorName = (latestArticle.authorNames || []).join(', ');
+
         // Create the latest article tab with formatted subtitle (title + description)
         const latestArticleTab = {
             title: 'Under the Spotlight: In Focus',
@@ -49,7 +53,12 @@ export default function ArchitectureTabsSection(): JSX.Element {
             subtitle: (
                 <>
                     <strong>{latestArticle.title}</strong>
-                    <br />
+                    {(authorName || latestArticle.formattedDate) && (
+                        <span className={styles.spotlightMeta}>
+                            on <strong>{latestArticle.formattedDate}</strong> by{' '}
+                            <strong>{authorName}</strong>
+                        </span>
+                    )}
                     {latestArticle.description}
                 </>
             ),

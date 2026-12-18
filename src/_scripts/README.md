@@ -17,7 +17,8 @@ Automatically generates a JSON file (`src/data/latest-news.json`) containing the
    - Title
    - Description
    - Date
-   - Authors
+   - Authors (GitHub handles)
+   - Author names (display names resolved from `news/authors.yml`)
    - Permalink
    - Image (if available)
    - Formatted date string
