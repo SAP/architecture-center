@@ -1,5 +1,5 @@
 import React, { JSX } from 'react';
-import { Title, Text } from '@ui5/webcomponents-react';
+import { Text } from '@ui5/webcomponents-react';
 import { techDomain } from '../constant/constants';
 import { domainIcons, highlightedDomains, partnerLogos, domainCardDescription } from '../constant/domainPresentation';
 import Link from '@docusaurus/Link';
@@ -16,22 +16,16 @@ interface DomainCardProps {
         title: string;
         icon: string;
     };
-    onNavigationStart: () => void;
 }
 
-function DomainCard({ domain, onNavigationStart }: DomainCardProps): JSX.Element {
+function DomainCard({ domain }: DomainCardProps): JSX.Element {
     const docsUrl = useBaseUrl('/docs/ref-arch');
     const isHighlighted = highlightedDomains.has(domain.id);
-
-    const handlePointerDown = () => {
-        onNavigationStart();
-    };
 
     return (
         <Link
             to={`${docsUrl}?expanded=${domain.id}`}
             className={`${styles.domainCard} ${isHighlighted ? styles.highlighted : ''}`}
-            onPointerDown={handlePointerDown}
         >
             <div className={styles.domainIcon}>
                 {domainIcons[domain.id] || <FaCode />}
@@ -54,8 +48,7 @@ interface LogoItem {
     id: string;
 }
 
-// Carousel order is intentional (visual); image filenames and the partner filter
-// are derived from the shared partnerLogos map so they can't drift from the tiles.
+// Image filenames and the partner filter use the shared partnerLogos map.
 const logos: LogoItem[] = [
     { name: 'NVIDIA', id: 'nvidia' },
     { name: 'Microsoft', id: 'azure' },
@@ -72,41 +65,17 @@ export default function TechnologyDomainSection(): JSX.Element {
     const imgBaseUrl = useBaseUrl('/img/landingPage/');
     const history = useHistory();
     const setPartners = useSidebarFilterStore((state) => state.setPartners);
-    const [isNavigating, setIsNavigating] = React.useState(false);
-
-    // Disable scroll-snap when navigating to prevent interference
-    React.useEffect(() => {
-        if (isNavigating) {
-            const originalHtmlSnap = document.documentElement.style.scrollSnapType;
-            const originalBodySnap = document.body.style.scrollSnapType;
-
-            document.documentElement.style.scrollSnapType = 'none';
-            document.body.style.scrollSnapType = 'none';
-
-            const timer = setTimeout(() => {
-                document.documentElement.style.scrollSnapType = originalHtmlSnap;
-                document.body.style.scrollSnapType = originalBodySnap;
-                setIsNavigating(false);
-            }, 300);
-
-            return () => {
-                clearTimeout(timer);
-                document.documentElement.style.scrollSnapType = originalHtmlSnap;
-                document.body.style.scrollSnapType = originalBodySnap;
-            };
-        }
-    }, [isNavigating]);
-
     // Helper function to get image URL with baseUrl
     const getImg = (name: string) => `${imgBaseUrl}${name}`;
 
-    function renderLogo(item: LogoItem, idx: number, isDuplicate = false) {
+    function renderLogo(item: LogoItem) {
         const logo = partnerLogos[item.id];
         // Guard the shared-map lookup so a missing/renamed id degrades gracefully
         // instead of throwing and taking down the whole section (parity with ViewpointTiles).
         if (!logo) return null;
         const imgSrc = colorMode === 'dark' && logo.dark ? getImg(logo.dark) : getImg(logo.light);
         const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+            if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
             e.preventDefault();
 
             const partners = [item.id];
@@ -122,9 +91,9 @@ export default function TechnologyDomainSection(): JSX.Element {
         };
 
         return (
-            <div key={`logo-${idx}-${isDuplicate ? 'dup' : 'orig'}`} className={styles.logoWrapper}>
+            <div key={item.id} className={styles.logoWrapper}>
                 <a
-                    href="#"
+                    href={`${docsUrl}?partners=${item.id}`}
                     onClick={handleClick}
                 >
                     <img src={imgSrc} alt={item.name} className={styles.logoImg} />
@@ -134,11 +103,11 @@ export default function TechnologyDomainSection(): JSX.Element {
     }
 
     return (
-        <section id="technology-domains" className={styles.domainSection}>
+        <section className={styles.domainSection}>
             <div className={styles.container}>
-                <Title level="H1" className={styles.title}>
+                <h2 className={styles.title}>
                     Technology Domains
-                </Title>
+                </h2>
                 <Text className={styles.subtitle}>Explore architectures for different technology domains</Text>
 
                 <div className={styles.domainsGrid}>
@@ -146,7 +115,6 @@ export default function TechnologyDomainSection(): JSX.Element {
                         <DomainCard
                             key={domain.id}
                             domain={domain}
-                            onNavigationStart={() => setIsNavigating(true)}
                         />
                     ))}
                 </div>
@@ -155,17 +123,7 @@ export default function TechnologyDomainSection(): JSX.Element {
                 <div className={styles.partnersContainer}>
                     <Text className={styles.partnersTitle}>Innovating with trusted technology partners</Text>
 
-                    <div className={styles.carouselLogo}>
-                        <div className={styles.carouselTrack}>
-                            {/* Render logos three times for seamless infinite scroll */}
-                            {logos.map((logo, idx) => renderLogo(logo, idx, false))}
-                            {logos.map((logo, idx) => renderLogo(logo, idx, true))}
-                            {logos.map((logo, idx) => renderLogo(logo, idx + 100, true))}
-                        </div>
-                    </div>
-
-                    {/* Static vertical list (mobile) */}
-                    <div className={styles.logoList}>{logos.map((logo, idx) => renderLogo(logo, idx))}</div>
+                    <div className={styles.logoList}>{logos.map(renderLogo)}</div>
                 </div>
             </div>
         </section>

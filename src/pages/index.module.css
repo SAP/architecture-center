@@ -1,57 +1,32 @@
-/**
- * CSS files with the .module.css suffix will be treated as CSS modules
- * and scoped locally.
- */
-
-.heroBanner {
-    padding: 5rem 0;
-    text-align: center;
-    color: var(--color-sap-primary);
-    position: relative;
-    overflow: hidden;
-    height: 700px;
+.homepage { background: var(--ifm-background-color); }
+.section { scroll-margin-top: calc(var(--ifm-navbar-height) + 80px); }
+.sectionNav {
+    position: sticky; top: var(--ifm-navbar-height); z-index: 20;
+    display: flex; justify-content: center; gap: 32px; padding: 0 24px;
+    min-height: 76px; background: var(--ifm-background-color);
+    box-shadow: 0 2px 4px rgba(34, 53, 72, 0.1); overflow-x: auto;
 }
-
-.Banner2 {
-    padding: 1rem 0;
-    text-align: center;
-    color: #ffffff;
-    position: center;
+.sectionNav a {
+    display: flex; align-items: center; position: relative; padding: 24px 2px;
+    color: var(--ifm-font-color-base); font-weight: 600; font-size: 0.9375rem;
+    white-space: nowrap; text-decoration: none;
 }
-
-@media screen and (max-width: 996px) {
-    .heroBanner {
-        padding: 2rem;
-    }
+.sectionNav a:hover, .sectionNav .activeSection { color: var(--ifm-color-primary); }
+.activeSection::after {
+    content: ''; position: absolute; bottom: 16px; height: 3px; border-radius: 2px;
+    inset-inline: 0; background: var(--ifm-color-primary);
 }
-
-.buttons {
-    color: var(--color-sap-primary);
-    display: flex;
-    align-items: center;
-    justify-content: center;
+.features { padding: 64px 0; background: var(--ifm-background-color); }
+.resources { background: var(--ifm-background-color); }
+.sectionHeading { text-align: center; margin: 0 auto 32px; padding: 0 24px; }
+.sectionHeading h2 { font-size: 1.75rem; line-height: 1.3; margin: 0; }
+@media (max-width: 700px) {
+    .sectionNav { justify-content: flex-start; gap: 24px; min-height: 64px; padding: 0 20px; }
+    .sectionNav a { padding: 20px 0; font-size: 0.875rem; }
+    .activeSection::after { bottom: 10px; }
+    .features { padding: 48px 0; }
+    .sectionHeading h2 { font-size: 1.5rem; }
 }
-
-.btp_sol_img {
-    width: 75%;
-}
-
-/* Full-page scroll snap sections */
-.fullPageContainer {
-    /* Remove height constraint - let page scroll naturally */
-}
-
-/* Apply scroll-snap to the whole page when homepage is displayed.
-   Uses `proximity` (not `mandatory`) so the page can rest at the very top on
-   load, keeping the announcement bar visible; it still snaps between sections
-   once the user scrolls. */
-:global(html:has(.homepage-main)) {
-    scroll-snap-type: y proximity;
-    scroll-behavior: smooth;
-    overflow-x: hidden;
-}
-
-:global(body:has(.homepage-main)) {
-    scroll-snap-type: y proximity;
-    overflow-x: hidden;
+@media (prefers-reduced-motion: no-preference) {
+    :global(html:has(.homepage-main)) { scroll-behavior: smooth; }
 }

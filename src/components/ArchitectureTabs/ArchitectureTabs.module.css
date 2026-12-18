@@ -1,566 +1,72 @@
-.tabsContainer {
-    width: 100%;
-    max-width: 1440px;
-    margin: 0 auto;
-    padding: 0 24px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 32px;
-}
-
-/* --- TAB BUTTONS (AWS Style Pill/Segmented Control) --- */
-.tabListWrapper {
-    display: flex;
-    justify-content: center;
-    width: 100%;
-    overflow-x: auto;
-    padding-bottom: 8px;
-    /* Room for scrollbar if needed on tiny screens */
-}
-
-.tabList {
-    display: inline-flex;
-    background: var(--glass-bg);
-    backdrop-filter: var(--glass-blur);
-    -webkit-backdrop-filter: var(--glass-blur);
-    border: 1px solid var(--glass-border);
-    border-radius: var(--border-radius-md);
-    padding: 6px;
-    gap: 8px;
-    box-shadow: var(--shadow-card);
-    position: relative;
-}
-
-.slidingBackground {
-    position: absolute;
-    top: 6px;
-    left: 6px;
-    height: calc(100% - 12px);
-    background: #0070f2;
-    border-radius: var(--border-radius-sm);
-    box-shadow: var(--shadow-card);
-    transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1), width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-    pointer-events: none;
-    z-index: 0;
-}
-
+.tabsContainer { width: 100%; max-width: 1408px; margin: 0 auto; padding: 0 48px; display: flex; flex-direction: column; gap: 28px; }
+.tabListWrapper { width: 100%; overflow-x: auto; padding: 4px 0; }
+.tabList { display: flex; justify-content: center; gap: 32px; position: relative; border-bottom: 1px solid var(--glass-border); }
+.slidingBackground { display: none; }
 .tabButton {
-    background: transparent;
-    border: none;
-    padding: 8px 28px;
-    border-radius: var(--border-radius-sm);
-    font-size: 1rem;
-    font-weight: 600;
-    color: var(--ifm-color-content-secondary);
-    cursor: pointer;
-    transition: color 0.3s ease, background 0.3s ease;
-    white-space: nowrap;
-    position: relative;
-    z-index: 1;
-    height: 42px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    position: relative; flex-shrink: 0; border: 0; border-radius: 4px 4px 0 0;
+    background: transparent; padding: 16px 4px; font: inherit; font-size: 0.9375rem;
+    font-weight: 600; color: var(--ifm-font-color-base); cursor: pointer;
 }
-
-.tabButton:hover:not(.activeTab) {
-    background: var(--gradient-primary);
-    color: white;
-}
-
-.tabButton:focus-visible {
-    outline: 3px solid var(--ifm-color-primary);
-    outline-offset: 3px;
-}
-
-.tabButton.activeTab {
-    color: white !important;
-}
-
-/* --- TAB CONTENT PANEL --- */
+.tabButton:hover { background: var(--ifm-color-emphasis-100); color: var(--ifm-color-primary); }
+.tabButton.activeTab { color: var(--ifm-color-primary); }
+.activeTab::after { content: ''; position: absolute; height: 3px; bottom: -1px; inset-inline: 0; border-radius: 3px; background: var(--ifm-color-primary); }
+.tabButton:focus-visible { outline: 2px solid var(--ifm-color-primary); outline-offset: -2px; }
 .tabPanel {
-    width: 100%;
-    max-width: 900px;
-    background: var(--glass-bg);
-    backdrop-filter: var(--glass-blur);
-    -webkit-backdrop-filter: var(--glass-blur);
-    border: 1px solid var(--glass-border);
-    border-radius: var(--border-radius-lg);
-    padding: 40px;
-    box-shadow: var(--glass-shadow);
-    transition: opacity 0.25s cubic-bezier(0.4, 0, 0.2, 1), transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-    animation: fadeIn 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    position: relative;
+    width: 100%; background: var(--glass-bg); border: 1px solid var(--glass-border);
+    border-radius: 16px; padding: 32px; box-shadow: var(--shadow-card);
+    transition: opacity 0.2s ease; position: relative;
 }
-
-@keyframes fadeIn {
-    from {
-        opacity: 0;
-        transform: translateY(8px);
-    }
-
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-@keyframes fadeOut {
-    from {
-        opacity: 1;
-        transform: translateY(0);
-    }
-
-    to {
-        opacity: 0;
-        transform: translateY(-8px);
-    }
-}
-
-.fadeOut {
-    animation: fadeOut 0.2s ease-out forwards;
-}
-
-
-.contentLayout {
-    display: flex;
-    flex-direction: column;
-    gap: 24px;
-}
-
-.topRow {
-    display: flex;
-    gap: 24px;
-    align-items: center;
-}
-
-.mainContent {
-    display: flex;
-    gap: 32px;
-    align-items: stretch;
-}
-
-.leftContent {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    justify-content: space-between;
-}
-
-.imagePlaceholder {
-    width: 400px;
-    height: 300px;
-    flex-shrink: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    background: #f5f6f7;
-    border-radius: var(--border-radius-md);
-    box-shadow: var(--shadow-card);
-    color: #6b7280;
-    font-weight: 500;
-    /* Note: Source images should be at least 800px × 600px for retina display quality */
-}
-
-.imagePlaceholder p {
-    margin: 0;
-}
-
-.tabImage {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    object-position: center;
-    border-radius: var(--border-radius-md);
-}
-
-.iconContainer {
-    width: 56px;
-    height: 56px;
-    background: var(--gradient-primary);
-    border-radius: 16px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    box-shadow: var(--shadow-card);
-}
-
-.icon {
-    font-size: 1.9rem;
-    width: 1.9rem;
-    height: 1.9rem;
-    color: white;
-}
-
-.textContent {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    flex: 1;
-}
-
-.titleWrapper {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    flex-wrap: wrap;
-}
-
-.title {
-    font-size: 1.75rem;
-    font-weight: 800;
-    color: var(--ifm-font-color-base);
-    margin: 0;
-    line-height: 1.3;
-}
-
-.newBadge {
-    background: #5d36ff;
-    color: white;
-    font-size: 0.75rem;
-    font-weight: 700;
-    padding: 4px 12px;
-    border-radius: 1rem;
-    text-transform: uppercase;
-}
-
-.subtitle {
-    font-size: 1.125rem;
-    color: var(--ifm-color-content-secondary);
-    line-height: 1.6;
-    margin: 0;
-    max-width: 700px;
-    white-space: pre-line;
-}
-
-.subtitle strong {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    margin-bottom: 16px;
-    display: block;
-    white-space: normal;
-}
-
-.subtitle br + * {
-    display: -webkit-box;
-    -webkit-line-clamp: 4;
-    line-clamp: 4;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: normal;
-}
-
-/* Spotlight meta row: "on [date] by [author]", italic, left aligned. */
-.spotlightMeta {
-    display: block;
-    margin-bottom: 16px;
-    font-size: 0.9375rem;
-    font-style: italic;
-    line-height: 1.4;
-    color: var(--ifm-color-content-secondary);
-    white-space: normal;
-}
-
-.spotlightMeta strong {
-    display: inline;
-    font-weight: 600;
-    font-style: italic;
-    color: var(--ifm-color-content);
-    -webkit-line-clamp: none;
-    line-clamp: none;
-    overflow: visible;
-    margin: 0;
-}
-
-.actionWrapper {
-    margin-top: auto;
-    padding-top: 20px;
-}
-
+.fadeOut { opacity: 0.35; }
+.contentLayout { display: flex; flex-direction: column; gap: 24px; }
+.topRow { display: flex; align-items: center; gap: 16px; }
+.mainContent { display: flex; gap: 40px; align-items: stretch; }
+.leftContent { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; }
+.imagePlaceholder { width: 42%; max-width: 480px; aspect-ratio: 4 / 3; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: var(--ifm-color-emphasis-100); border-radius: 12px; overflow: hidden; }
+.tabImage { width: 100%; height: 100%; object-fit: contain; }
+.iconContainer { width: 48px; height: 48px; flex-shrink: 0; display: grid; place-items: center; background: #efe8ff; border-radius: 12px; }
+.icon { width: 26px; height: 26px; color: #5d36ff; }
+.titleWrapper { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.title { color: var(--ifm-font-color-base); font-size: 1.5rem; font-weight: 700; line-height: 1.3; margin: 0; }
+.newBadge { background: #efe8ff; color: #5d36ff; font-size: 0.75rem; font-weight: 600; border-radius: 6px; padding: 3px 8px; }
+.subtitle { font-size: 1rem; color: var(--ifm-color-content-secondary); line-height: 1.65; margin: 0; white-space: pre-line; }
+.subtitle > strong { display: block; color: var(--ifm-font-color-base); font-size: 1.125rem; line-height: 1.4; margin-bottom: 12px; white-space: normal; }
+.spotlightMeta { display: block; margin: 0 0 16px; font-size: 0.875rem; color: var(--ifm-color-content-secondary); white-space: normal; }
+.spotlightMeta strong { display: inline; font-weight: 400; }
+.actionWrapper { padding-top: 24px; margin-top: auto; }
 .actionButton {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 6px 24px;
-    font-size: 1rem;
-    font-weight: 600;
-    line-height: 1.5;
-    color: white;
-    background: #0070f2;
-    border: 2px solid #0070f2;
-    border-radius: var(--border-radius-sm);
-    text-decoration: none;
-    cursor: pointer;
-    transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-    box-shadow: none;
-    font-family: inherit;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: var(--ifm-color-primary); border: 1px solid var(--ifm-color-primary);
+    border-radius: 8px; padding: 8px 18px; color: white; font: inherit;
+    font-size: 0.9375rem; font-weight: 600; text-decoration: none; cursor: pointer;
 }
-
-.actionButton:hover {
-    transform: scale(1.05) translateY(-2px);
-    box-shadow: var(--shadow-card-hover);
-    text-decoration: none;
-    color: white;
-    background: var(--gradient-primary);
-    border: 2px solid #0070f2;
-}
-
-.actionButton:active {
-    transform: translateY(0px);
-}
-
-.disabledButton {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 11px 32px;
-    min-height: 42px;
-    font-size: 1rem;
-    font-weight: 700;
-    line-height: 1.5;
-    color: var(--ifm-color-content-secondary);
-    background: var(--ifm-color-emphasis-200);
-    border: none;
-    border-radius: var(--border-radius-sm);
-    cursor: not-allowed;
-    opacity: 0.6;
-    font-family: inherit;
-}
-
-.loginBadge {
-    position: absolute;
-    top: 20px;
-    right: 20px;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 16px;
-    background: rgba(255, 152, 0, 0.1);
-    border: 1px solid rgba(255, 152, 0, 0.3);
-    border-radius: 20px;
-    font-size: 0.875rem;
-    font-weight: 600;
-    color: var(--ifm-color-warning);
-}
-
-/* Light theme: the default warning orange is too pale to read on the light
-   panel, so use a darker burnt-orange and slightly stronger pill outline. */
-[data-theme='light'] .loginBadge {
-    color: #d9730d;
-    background: rgba(217, 115, 13, 0.08);
-    border-color: rgba(217, 115, 13, 0.35);
-}
-
-.authenticatedBadge {
-    position: absolute;
-    top: 20px;
-    right: 20px;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 16px;
-    background: rgba(40, 167, 69, 0.1);
-    border: 1px solid rgba(40, 167, 69, 0.3);
-    border-radius: 20px;
-    font-size: 0.875rem;
-    font-weight: 600;
-    color: #28a745;
-}
-
-.lockIcon {
-    width: 1rem;
-    height: 1rem;
-}
-
-/* --- DARK MODE --- */
-[data-theme='dark'] .tabList {
-    background: var(--glass-bg);
-    border-color: var(--glass-border);
-}
-
-[data-theme='dark'] .tabButton:hover:not(.activeTab) {
-    background: var(--gradient-primary);
-    color: white;
-}
-
-[data-theme='dark'] .tabPanel {
-    background: var(--glass-bg);
-    border-color: var(--glass-border);
-}
-
-[data-theme='dark'] .imagePlaceholder {
-    background: #1c2530;
-    color: #9ca3af;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
-}
-
-/* --- RESPONSIVE --- */
+.actionButton:hover { background: var(--ifm-color-primary-dark); color: white; text-decoration: none; }
+.actionButton:focus-visible { outline: 2px solid var(--ifm-color-primary); outline-offset: 3px; }
+.disabledButton { border: 1px solid var(--glass-border); border-radius: 8px; padding: 8px 18px; background: var(--ifm-color-emphasis-200); color: var(--ifm-color-content-secondary); font: inherit; }
+.loginBadge, .authenticatedBadge { display: inline-flex; gap: 8px; align-items: center; margin-bottom: 20px; padding: 5px 10px; border-radius: 6px; font-size: 0.8125rem; }
+.loginBadge { color: #8d4900; background: #fff4ce; border: 1px solid #e5c77b; }
+.authenticatedBadge { color: #256f3a; background: #ebf5cb; border: 1px solid #b3ce88; }
+.lockIcon { width: 14px; height: 14px; }
+[data-theme='dark'] .iconContainer { background: #322955; }
+[data-theme='dark'] .icon { color: #bfa6ff; }
+[data-theme='dark'] .actionButton { color: #101e2e; }
+[data-theme='dark'] .actionButton:hover { color: white; }
 @media (max-width: 996px) {
-    .tabList {
-        max-width: 100%;
-    }
-
-    .tabButton {
-        padding: 10px 16px;
-        font-size: 0.95rem;
-    }
-
-    .tabPanel {
-        padding: 30px 24px;
-        padding-top: 60px;
-    }
-
-    .title {
-        font-size: 1.5rem;
-    }
-
-    .iconContainer {
-        width: 48px;
-        height: 48px;
-    }
-
-    .icon {
-        font-size: 1.6rem;
-        width: 1.6rem;
-        height: 1.6rem;
-    }
-
-    .loginBadge {
-        top: 16px;
-        right: 16px;
-        font-size: 0.8rem;
-        padding: 6px 12px;
-    }
-
-    .mainContent {
-        flex-direction: column;
-    }
-
-    .leftContent {
-        order: 2;
-    }
-
-    .imagePlaceholder {
-        order: 1;
-        width: 100%;
-        height: auto;
-        aspect-ratio: 4 / 3;
-        max-width: 600px;
-        margin: 0 auto;
-    }
-
-    .topRow {
-        gap: 16px;
-    }
-
-    .titleWrapper {
-        flex-wrap: nowrap;
-    }
+    .tabsContainer { padding: 0 32px; }
+    .tabPanel { padding: 24px; }
+    .mainContent { gap: 24px; }
+    .imagePlaceholder { width: 40%; align-self: center; }
+    .tabList { gap: 24px; justify-content: flex-start; }
 }
-
 @media (max-width: 700px) {
-    .tabsContainer {
-        padding: 0 16px;
-    }
-
-    .tabListWrapper {
-        justify-content: center;
-        overflow-x: visible;
-        width: 100%;
-    }
-
-    .tabList {
-        flex-direction: column;
-        width: 100%;
-        max-width: 320px;
-        border-radius: var(--border-radius-md);
-        padding: 4px;
-        gap: 4px;
-    }
-
-    .slidingBackground {
-        display: none;
-    }
-
-    .tabButton {
-        width: 100%;
-        padding: 10px 16px;
-        font-size: 0.9rem;
-        height: auto;
-        min-height: 40px;
-        border-radius: var(--border-radius-sm);
-        white-space: nowrap;
-        text-align: center;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-    }
-
-    .activeTab {
-        background: var(--gradient-primary);
-        color: white;
-        box-shadow: var(--shadow-card);
-    }
-
-    .tabPanel {
-        padding: 24px 16px;
-        padding-top: 50px;
-    }
-
-    .topRow {
-        gap: 12px;
-    }
-
-    .mainContent {
-        flex-direction: column;
-        gap: 20px;
-    }
-
-    .leftContent {
-        order: 2;
-    }
-
-    .imagePlaceholder {
-        order: 1;
-        width: 100%;
-        height: auto;
-        aspect-ratio: 4 / 3;
-    }
-
-    .titleWrapper {
-        flex-wrap: nowrap;
-    }
-
-    .title {
-        font-size: 1.25rem;
-    }
-
-    .subtitle {
-        font-size: 1rem;
-    }
-
-    .actionButton,
-    .disabledButton {
-        font-size: 0.95rem;
-        padding: 12px 24px;
-        width: 100%;
-        text-align: center;
-        justify-content: center;
-    }
-
-    .loginBadge {
-        top: 12px;
-        right: 12px;
-        font-size: 0.75rem;
-        padding: 5px 10px;
-    }
+    .tabsContainer { padding: 0 24px; gap: 20px; }
+    .tabList { flex-direction: column; gap: 0; border: 1px solid var(--glass-border); border-radius: 12px; overflow: hidden; }
+    .tabButton { text-align: left; padding: 14px 16px; white-space: normal; border-radius: 0; }
+    .tabButton.activeTab { background: var(--ifm-color-emphasis-100); }
+    .activeTab::after { width: 3px; height: auto; top: 0; bottom: 0; left: 0; right: auto; }
+    .tabPanel { padding: 20px; }
+    .mainContent { flex-direction: column; gap: 24px; }
+    .imagePlaceholder { order: -1; width: 100%; max-width: none; }
+    .title { font-size: 1.25rem; }
+    .actionButton { width: 100%; white-space: normal; text-align: center; }
 }
+@media (prefers-reduced-motion: reduce) { .tabPanel { transition: none; } }

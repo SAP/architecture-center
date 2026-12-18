@@ -50,10 +50,10 @@ export default function DocItemLayout({children}: Props): ReactNode {
   const docTOC = useDocTOC();
   const {metadata} = useDoc();
   
-  // always add "docItemCol_VOVn" class for consistent styling
+  // A stable semantic class lets the shared theme style every document surface.
   const colClassName = clsx(
     'col',
-    'docItemCol_VOVn'
+    'architecture-doc-surface'
   );
   
   return (

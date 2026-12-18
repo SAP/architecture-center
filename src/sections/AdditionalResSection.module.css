@@ -1,122 +1,66 @@
 .section {
-  margin-top: 0;
-  margin-bottom: 0;
-  width: 100%;
-  background: transparent;
-  padding: 40px 0 40px 0;
-}
-
-[data-theme='dark'] .section {
-  background: transparent;
+    width: 100%;
+    background: var(--glass-bg);
+    padding: 64px 0;
 }
 
 .container {
-  max-width: 1440px;
-  margin: 0 auto;
-  padding: 10px 24px 10px;
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 0 40px;
 }
 
 .title {
-  font-size: 2.5rem;
-  font-weight: 700;
-  color: var(--ifm-font-color-base);
-  margin-bottom: 1rem;
+    display: block;
+    text-align: center;
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: var(--ifm-font-color-base);
+    margin-bottom: 12px;
 }
 
 .subtitle {
-  font-size: 1.25rem;
-  color: var(--ifm-color-content-secondary);
-  max-width: 700px;
-  margin: 0;
-  line-height: 1.6;
-}
-
-:root[data-theme='dark'] .title,
-:root[data-theme='dark'] .subtitle {
-  color: var(--text-color-dark-mode);
+    display: block;
+    text-align: center;
+    font-size: 1rem;
+    color: var(--ifm-color-content-secondary);
+    margin: 0;
+    line-height: 1.6;
 }
 
 .cardsGrid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 45px;
-  width: 100%;
-  max-width: 1440px;
-  margin-top: 40px;
-  margin-left: auto;
-  margin-right: auto;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px;
+    width: 100%;
+    margin-top: 40px;
 }
 
 .addResCard {
-  min-height: 100px;
+    min-height: 156px;
 }
 
-@media (max-width: 1400px) {
-  .cardsGrid {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 24px;
-    max-width: 900px;
-    margin-left: auto;
-    margin-right: auto;
-  }
+@media (max-width: 996px) {
+    .container {
+        padding: 0 24px;
+    }
+
+    .cardsGrid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
 
-/* iPad / large tablet: two columns to avoid the cut-off described in issue #916 */
-@media (max-width: 996px) and (min-width: 601px) {
-  .section {
-    padding: 60px 16px;
-  }
-
-  .cardsGrid {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 20px;
-    max-width: 700px;
-    margin-left: auto;
-    margin-right: auto;
-  }
-
-  .title {
-    font-size: 2rem;
-  }
-
-  .subtitle {
-    font-size: 1.125rem;
-  }
-}
-
-/* Mobile */
 @media (max-width: 600px) {
-  .section {
-    padding: 48px 16px;
-  }
+    .section {
+        padding: 48px 0;
+    }
 
-  .cardsGrid {
-    grid-template-columns: 1fr;
-    gap: 16px;
-    margin-top: 32px;
-  }
+    .container {
+        padding: 0 20px;
+    }
 
-  .title {
-    font-size: 1.75rem;
-  }
-
-  .subtitle {
-    font-size: 1rem;
-  }
-}
-
-/* Small mobile */
-@media (max-width: 430px) {
-  .section {
-    padding: 40px 16px;
-  }
-
-  .cardsGrid {
-    gap: 12px;
-    margin-top: 24px;
-  }
-
-  .title {
-    font-size: 1.5rem;
-  }
+    .cardsGrid {
+        grid-template-columns: 1fr;
+        gap: 16px;
+    }
 }

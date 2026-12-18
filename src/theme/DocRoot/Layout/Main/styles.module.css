@@ -1,6 +1,7 @@
 .docMainContainer {
     display: flex;
     width: 100%;
+    min-width: 0;
 }
 
 @media (min-width: 997px) {

@@ -1,445 +1,248 @@
 .domainSection {
     width: 100%;
-    background: transparent;
-    padding: 0;
-    overflow: hidden;
-}
-
-[data-theme='dark'] .domainSection {
-    background: transparent;
-}
-
-.title {
-    font-size: 2.5rem;
-    font-weight: 700;
-    color: var(--ifm-font-color-base);
-    margin-bottom: 1rem;
-}
-
-.subtitle {
-    font-size: 1.25rem;
-    color: var(--ifm-color-content-secondary);
-    margin: 0;
-    line-height: 1.6;
-    max-width: 700px;
+    padding: 64px 0;
 }
 
 .container {
-    max-width: 1440px;
-    margin: 0 auto 20px auto;
-    padding: 0 24px;
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 0 40px;
 }
 
-/* ── 5-column portrait grid ── */
+.title {
+    display: block;
+    font-size: 1.75rem;
+    font-weight: 700;
+    text-align: center;
+    color: var(--ifm-font-color-base);
+    margin: 0 0 12px;
+}
+
+.subtitle {
+    display: block;
+    font-size: 1rem;
+    text-align: center;
+    color: var(--ifm-color-content-secondary);
+    margin: 0 auto;
+    line-height: 1.6;
+}
+
 .domainsGrid {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 24px;
-    width: 100%;
-    max-width: 1440px;
     margin-top: 40px;
 }
 
-/* ── Domain Card (portrait style matching reference) ── */
 .domainCard {
-    background: var(--glass-bg);
-    backdrop-filter: var(--glass-blur);
-    -webkit-backdrop-filter: var(--glass-blur);
+    --domain-tint: #eef5ff;
+    --domain-accent: #0064d9;
+    background: linear-gradient(var(--domain-tint) 0 112px, var(--glass-bg) 112px);
     border: 1px solid var(--glass-border);
-    border-radius: var(--border-radius-md);
-    padding: 28px 24px;
+    border-radius: 1rem;
+    padding: 24px;
     text-decoration: none;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275),
-        box-shadow 0.4s ease,
-        border-color 0.4s ease;
-    cursor: pointer;
-    min-height: 220px;
-    box-shadow: 0 0 0.125rem 0 rgba(34, 53, 72, 0.2), 0 0.125rem 0.25rem 0 rgba(34, 53, 72, 0.2);
-    overflow: hidden;
-    position: relative;
+    min-height: 320px;
+    min-width: 0;
+    box-shadow: var(--shadow-card);
+    transition: border-color 160ms ease, box-shadow 160ms ease;
 }
 
-.domainCard:hover {
-    transform: translateY(-8px);
-    box-shadow: 0 0 0 0.0625rem rgba(34, 53, 72, 0.12), 0 0.625rem 1.875rem 0 rgba(34, 53, 72, 0.22);
-    border: 1px solid var(--ifm-color-primary);
+.domainCard:nth-child(3n + 2) {
+    --domain-tint: #f3edff;
+    --domain-accent: #5d36ff;
+}
+
+.domainCard:nth-child(3n) {
+    --domain-tint: #fff0f6;
+    --domain-accent: #d20a6d;
+}
+
+.domainCard:hover,
+.domainCard:focus-visible {
+    border-color: var(--ifm-color-primary);
+    box-shadow: var(--shadow-card-hover);
     text-decoration: none;
 }
 
-.domainCard::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: -100%;
-    width: 100%;
-    height: 100%;
-    background: linear-gradient(90deg,
-            transparent,
-            rgba(255, 255, 255, 0.2),
-            transparent);
-    transition: 0.5s;
-    z-index: 10;
-    pointer-events: none;
+.domainCard:focus-visible {
+    outline: 2px solid var(--ifm-color-primary);
+    outline-offset: 4px;
 }
 
-.domainCard:hover::before {
-    left: 100%;
-}
-
-/* ── Icon container ── */
 .domainIcon {
-    width: 56px;
-    height: 56px;
-    background: white;
-    border-radius: 16px;
+    width: 48px;
+    height: 48px;
+    background: var(--domain-accent);
+    border-radius: 0.75rem;
     display: flex;
     align-items: center;
     justify-content: center;
-    margin-bottom: 18px;
+    margin-bottom: 56px;
     flex-shrink: 0;
-    box-shadow: 0 0 0.125rem 0 rgba(34, 53, 72, 0.2), 0 0.125rem 0.25rem 0 rgba(34, 53, 72, 0.2);
-}
-
-.domainIcon svg {
-    width: 26px;
-    height: 26px;
-    background: var(--gradient-primary);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-}
-
-/* Highlighted cards (AI & Data) keep gradient background with white icon */
-.highlighted .domainIcon {
-    background: var(--gradient-primary);
-    box-shadow: 0 0 0.125rem 0 rgba(34, 53, 72, 0.2), 0 0.125rem 0.25rem 0 rgba(34, 53, 72, 0.2);
-}
-
-.highlighted .domainIcon svg {
-    background: none;
-    -webkit-background-clip: unset;
-    background-clip: unset;
-    -webkit-text-fill-color: unset;
     color: white;
 }
 
-/* ── Title ── */
+.domainIcon svg {
+    width: 24px;
+    height: 24px;
+    color: inherit;
+}
+
+.highlighted {
+    --domain-tint: #f3edff;
+    --domain-accent: #5d36ff;
+}
+
 .domainTitle {
-    font-size: 1.05rem;
+    font-size: 1.125rem;
     font-weight: 700;
-    color: #131e29;
-    margin: 0 0 8px 0;
-    line-height: 1.3;
-    transition: color 0.3s ease;
-}
-
-.domainCard:hover .domainTitle {
-    color: var(--ifm-color-primary);
-}
-
-[data-theme='dark'] .domainTitle {
     color: var(--ifm-font-color-base);
+    margin: 0 0 12px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
 }
 
-[data-theme='dark'] .domainCard:hover .domainTitle {
-    color: var(--ifm-color-primary-lightest);
-}
-
-/* ── Description ── */
 .domainDescription {
-    font-size: 0.85rem;
-    color: #556b82;
-    line-height: 1.55;
-    margin: 0 0 auto 0;
-    flex: 1;
+    font-size: 0.9375rem;
+    color: var(--ifm-color-content-secondary);
+    line-height: 1.5;
+    margin: 0 0 auto;
+    overflow-wrap: anywhere;
 }
 
-/* ── View link ── */
 .viewLink {
     display: inline-flex;
     align-items: center;
+    gap: 8px;
+    font-size: 0.875rem;
     font-weight: 600;
-    margin-top: 16px;
-    overflow: hidden;
+    color: var(--ifm-link-color);
+    margin-top: 24px;
 }
 
 .viewLinkText {
-    font-size: 0.875rem;
-    color: var(--ifm-color-primary);
-    max-width: 0;
-    opacity: 0;
-    overflow: hidden;
-    white-space: nowrap;
-    transition: max-width 0.4s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s ease, margin-right 0.4s ease;
-    margin-right: 0;
+    overflow-wrap: anywhere;
 }
 
 .viewLinkArrow {
-    font-size: 1.75rem;
-    color: var(--ifm-color-primary);
-    transition: transform 0.3s ease;
+    font-size: 1.25rem;
+    flex-shrink: 0;
 }
 
-.domainCard:hover .viewLinkText {
-    max-width: 150px;
-    opacity: 1;
-    margin-right: 4px;
+.partnersContainer {
+    margin-top: 48px;
+    padding-top: 32px;
+    border-top: 1px solid var(--glass-border);
 }
 
-.domainCard:hover .viewLinkArrow {
-    transform: translateX(4px);
+.partnersTitle {
+    display: block;
+    font-size: 1rem;
+    color: var(--ifm-color-content-secondary);
+    margin: 0 0 24px;
+    line-height: 1.6;
+    text-align: center;
 }
 
-/* Highlighted cards use gradient for the link */
-.highlighted .viewLinkText {
-    background: var(--gradient-primary);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
+.logoList {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 24px 32px;
 }
 
-.highlighted .viewLinkArrow {
-    background: var(--gradient-primary);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
+.logoWrapper {
+    width: 132px;
+    height: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
 }
 
-/* ── Dark mode ── */
-[data-theme='dark'] .domainCard:hover {
-    border: 1px solid var(--ifm-color-primary-lighter);
-    box-shadow: 0 0 0.125rem 0 rgba(0, 0, 0, 0.4), 0 0.125rem 0.5rem 0 rgba(0, 0, 0, 0.4);
+.logoWrapper a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    border-radius: 0.5rem;
 }
 
-/* ── Responsive breakpoints ── */
+.logoWrapper a:hover {
+    background: var(--ifm-sidebar-selected-item-background-color);
+}
 
-/* Tablet – 3 columns */
+.logoWrapper a:focus-visible {
+    outline: 2px solid var(--ifm-color-primary);
+    outline-offset: 3px;
+}
+
+.logoImg {
+    width: auto;
+    height: auto;
+    max-height: 44px;
+    max-width: 112px;
+    display: block;
+    object-fit: contain;
+}
+
+[data-theme='dark'] .domainCard {
+    --domain-tint: #1d344c;
+}
+
+[data-theme='dark'] .domainCard:nth-child(3n + 2),
+[data-theme='dark'] .highlighted {
+    --domain-tint: #30264b;
+}
+
+[data-theme='dark'] .domainCard:nth-child(3n) {
+    --domain-tint: #422637;
+}
+
 @media (max-width: 1199px) {
     .domainsGrid {
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 }
 
-/* Tablet */
 @media (max-width: 996px) {
-    .domainSection {
-        padding: 60px 16px;
-    }
-
-    .title {
-        font-size: 2rem;
-    }
-
-    .subtitle {
-        font-size: 1.125rem;
+    .container {
+        padding: 0 24px;
     }
 }
 
-/* Smaller tablet – 2 columns */
 @media (max-width: 768px) {
     .domainsGrid {
-        grid-template-columns: repeat(2, 1fr);
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 
-/* Mobile */
 @media (max-width: 600px) {
     .domainSection {
-        padding: 48px 16px;
+        padding: 48px 0;
     }
 
-    .title {
-        font-size: 1.75rem;
-    }
-
-    .subtitle {
-        font-size: 1rem;
+    .container {
+        padding: 0 20px;
     }
 
     .domainsGrid {
         grid-template-columns: 1fr;
         gap: 16px;
     }
-}
-
-/* Small mobile */
-@media (max-width: 430px) {
-    .domainSection {
-        padding: 40px 16px;
-    }
-
-    .title {
-        font-size: 1.5rem;
-    }
-}
-
-/* ── Trusted Technology Partners Carousel Section ── */
-.partnersContainer {
-    margin-top: 40px;
-    padding-top: 20px;
-}
-
-.partnersTitle {
-    font-size: 1.25rem;
-    color: var(--ifm-color-content-secondary);
-    margin: 0 auto 1rem auto;
-    line-height: 1.6;
-    text-align: center;
-    max-width: 700px;
-    display: block;
-    width: 100%;
-}
-
-.logoWrapper {
-    flex: 0 0 auto;
-    width: 220px;
-    height: 100px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0 24px;
-    box-sizing: border-box;
-    flex-shrink: 0;
-    margin: 0 20px;
-    transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-}
-
-.logoWrapper:hover {
-    transform: scale(1.1) translateY(-5px);
-}
-
-.logoImg {
-    height: 80%;
-    width: 80%;
-    max-height: 80px;
-    max-width: 200px;
-    display: block;
-    object-fit: contain;
-}
-
-.carouselLogo {
-    padding-top: 20px;
-    position: relative;
-    overflow: hidden;
-}
-
-/* Smooth infinite scroll container */
-.carouselTrack {
-    display: flex;
-    width: max-content;
-    animation: scroll 60s linear infinite;
-    will-change: transform;
-}
-
-.carouselLogo:hover .carouselTrack {
-    animation-play-state: paused;
-}
-
-@keyframes scroll {
-    0% {
-        transform: translateX(0);
-    }
-
-    100% {
-        transform: translateX(-33.33333%);
-        /* Move exactly by 1/3 since we have 3 identical sets */
-    }
-}
-
-.logoList {
-    display: none;
-}
-
-/* ── Responsive for Partners Section ── */
-@media (max-width: 1024px) {
-    .logoImg {
-        max-width: 140px;
-        max-height: 70px;
-    }
-
-    .carouselLogo {
-        padding: 0 20px;
-    }
-
-    .logoWrapper {
-        padding: 0 20px;
-    }
-}
-
-@media (max-width: 768px) {
-    .logoWrapper {
-        width: 160px;
-        height: 80px;
-        margin: 0 12px;
-        padding: 0 12px;
-    }
-
-    .logoImg {
-        max-width: 120px;
-        max-height: 60px;
-    }
-}
-
-@media (max-width: 600px) {
-    .carouselLogo {
-        display: none;
-    }
 
     .logoList {
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
-        gap: 16px 24px;
-        width: 100%;
-        max-width: 360px;
-        margin: 30px auto 20px;
-    }
-
-    .logoWrapper {
-        width: 100%;
-        height: 70px;
-        margin: 0;
-        padding: 0 8px;
-    }
-
-    .logoImg {
-        max-width: 100%;
-        max-height: 50px;
-        margin: 0 auto;
-    }
-
-    .partnersContainer {
-        margin-top: 60px;
-    }
-
-    .partnersTitle {
-        font-size: 1.1rem;
+        gap: 16px;
     }
 }
 
-@media (max-width: 430px) {
-    .logoList {
-        gap: 12px 16px;
-        max-width: 300px;
-    }
-
-    .logoWrapper {
-        height: 65px;
-        padding: 0 4px;
-    }
-
-    .logoImg {
-        max-width: 100%;
-        max-height: 44px;
-    }
-
-    .partnersContainer {
-        margin-top: 40px;
-    }
-
-    .partnersTitle {
-        font-size: 1rem;
+@media (prefers-reduced-motion: reduce) {
+    .domainCard {
+        transition: none;
     }
 }

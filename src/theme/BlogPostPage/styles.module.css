@@ -1,58 +1,10 @@
 .backButton {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    margin-bottom: 1.75rem;
-    padding: 0.5rem 1.1rem;
-    font-size: 0.875rem;
-    font-weight: 600;
-    text-decoration: none;
-    color: var(--ifm-color-primary);
-    background: var(--glass-bg);
-    backdrop-filter: var(--glass-blur);
-    -webkit-backdrop-filter: var(--glass-blur);
-    border: 1px solid var(--glass-border);
-    border-radius: 0.5rem;
-    box-shadow: var(--glass-shadow);
-    transition: transform 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275),
-        box-shadow 0.25s ease,
-        border-color 0.25s ease,
-        color 0.25s ease;
+    display: inline-flex; align-items: center; gap: 8px; margin-bottom: 24px;
+    padding: 8px 12px; font-size: 0.875rem; font-weight: 600; text-decoration: none;
+    color: var(--ifm-link-color); background: var(--glass-bg);
+    border: 1px solid var(--glass-border); border-radius: 8px;
+    transition: background 150ms ease, border-color 150ms ease;
 }
-
-.backButton:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 0 0 0.0625rem rgba(34, 53, 72, 0.12), 0 0.625rem 1.875rem 0 rgba(34, 53, 72, 0.22);
-    border-color: var(--ifm-color-primary);
-    color: var(--ifm-color-primary);
-    text-decoration: none;
-}
-
-.arrow {
-    width: 12px;
-    height: 12px;
-    border-bottom: 2.5px solid var(--ifm-color-primary);
-    border-left: 2.5px solid var(--ifm-color-primary);
-    transform: rotate(45deg);
-    transition: all 0.3s ease;
-    position: relative;
-}
-
-.backButton:hover .arrow {
-    transform: translateX(-3px) rotate(45deg);
-    border-color: var(--ifm-color-primary);
-}
-
-[data-theme='dark'] .arrow {
-    border-color: var(--ifm-color-primary-lighter);
-}
-
-[data-theme='dark'] .backButton:hover .arrow {
-    border-color: var(--ifm-color-primary-lighter);
-}
-
-[data-theme='dark'] .backButton:hover {
-    box-shadow: 0 0 0.125rem 0 rgba(0, 0, 0, 0.4), 0 0.125rem 0.5rem 0 rgba(0, 0, 0, 0.4);
-    border-color: var(--ifm-color-primary-lighter);
-    color: var(--ifm-color-primary-lighter);
-}
+.backButton:hover { background: var(--ac-selected); border-color: var(--ifm-link-color); color: var(--ifm-link-color); text-decoration: none; }
+.backButton:focus-visible { outline: 2px solid var(--ifm-link-color); outline-offset: 3px; }
+.arrow { width: 9px; height: 9px; border-bottom: 2px solid currentColor; border-left: 2px solid currentColor; transform: rotate(45deg); }

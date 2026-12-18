@@ -1,7 +1,6 @@
-import React, { JSX, useState } from 'react';
+import React, { JSX } from 'react';
 import { navigationCardsData } from '../constant/constants';
 import ArchitectureTabs from '../components/ArchitectureTabs/ArchitectureTabs';
-import ScrollStops from '../components/ScrollStops/ScrollStops';
 import { useAuth } from '../context/AuthContext';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import latestNewsData from '../data/latest-news.json';
@@ -33,7 +32,6 @@ function getBlogImageUrl(imagePath: string | null): string {
 export default function ArchitectureTabsSection(): JSX.Element {
     const { users } = useAuth();
     const { siteConfig } = useDocusaurusContext();
-    const [manualOverride, setManualOverride] = useState(false);
 
     const getVisibleNavigationCards = () => {
         const { authProviders } = siteConfig.customFields as {
@@ -94,19 +92,6 @@ export default function ArchitectureTabsSection(): JSX.Element {
     const visibleCards = getVisibleNavigationCards();
 
     return (
-        <ScrollStops
-            stops={visibleCards.length}
-        >
-            {(currentStop) => {
-                return (
-                    <ArchitectureTabs
-                        tabs={visibleCards}
-                        enableScrollActivation={!manualOverride}
-                        scrollActiveIndex={manualOverride ? undefined : currentStop}
-                        onManualTabChange={() => setManualOverride(true)}
-                    />
-                );
-            }}
-        </ScrollStops>
+        <ArchitectureTabs tabs={visibleCards} />
     );
 }

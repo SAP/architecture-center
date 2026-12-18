@@ -1,71 +1,20 @@
 .heroBanner {
-    background: url('/img/headers/customHeader.svg') no-repeat right center / cover;
-    padding: 2.5rem 0;
+    background: radial-gradient(ellipse at 20% 0%, #4b4397 0%, transparent 65%), linear-gradient(115deg, #121d53, #071329);
+    padding: 32px 0 40px;
     display: flex;
     justify-content: center;
 }
-
-.heroContent {
-    max-width: 1440px;
-    width: 100%;
-    padding: 0 2.5rem;
-    margin: 0 auto;
-}
-
-.breadCrumbs {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    font-size: var(--sapFontSize);
-    line-height: var(--sapContent_LineHeight);
-    margin-bottom: 1rem;
-}
-
-.homeLink {
-    display: flex;
-    align-items: center;
-    text-decoration: none;
-    cursor: pointer;
-}
-
-.homeIcon {
-    width: 1.25rem;
-    height: 1.25rem;
-    color: var(--sapContent_ContrastTextColor);
-}
-
-.homeLink ui5-icon {
-    color: var(--sapContent_ContrastTextColor);
-}
-
-.breadcrumbSeparator,
-.breadcrumbCurrent {
-    color: var(--sapContent_ContrastTextColor);
-    font-size: var(--sapProgress_FontSize);
-}
-
-.heroTitle {
-    color: var(--sapContent_ContrastTextColor);
-    font-size: var(--sapObjectHeader_Title_FontSize);
-    margin: 1rem 0;
-    line-height: 1.3;
-    text-shadow: 0 0 1px rgba(0, 0, 0, 0.25);
-}
-
-.heroSubtitle {
-    color: var(--sapContent_ContrastTextColor);
-    font-family: var(--sapFontFamily);
-    font-size: 1rem;
-    line-height: 1.6;
-}
-
-:root[data-theme='dark'] {
-    .heroTitle,
-    .heroSubtitle,
-    .breadcrumbCurrent,
-    .breadcrumbSeparator,
-    .homeIcon,
-    .homeLink ui5-icon {
-        color: var(--sapContent_ForegroundTextColor);
-    }
+.heroContent { max-width: 1280px; width: 100%; padding: 0 40px; margin: 0 auto; }
+.breadCrumbs { display: flex; align-items: center; gap: 8px; font-size: 0.8125rem; line-height: 1.5; margin-bottom: 20px; }
+.homeLink { display: flex; align-items: center; text-decoration: none; cursor: pointer; }
+.homeLink:focus-visible { outline: 2px solid white; outline-offset: 4px; border-radius: 4px; }
+.homeIcon { width: 1.125rem; height: 1.125rem; color: #d9e7fa; }
+.breadcrumbSeparator, .breadcrumbCurrent { color: #d9e7fa; font-size: 0.8125rem; }
+.heroTitle { color: white; font-size: 2rem; font-weight: 900; line-height: 1.25; margin: 0 0 12px; }
+.heroSubtitle { color: #e2ebf8; font-family: inherit; font-size: 1rem; line-height: 1.6; max-width: 900px; }
+@media (max-width: 996px) { .heroContent { padding: 0 24px; } }
+@media (max-width: 600px) {
+    .heroBanner { padding: 24px 0 32px; }
+    .heroContent { padding: 0 16px; }
+    .heroTitle { font-size: 1.75rem; }
 }

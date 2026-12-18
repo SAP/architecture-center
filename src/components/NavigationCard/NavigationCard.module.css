@@ -1,220 +1,136 @@
 .cardWrapper {
     position: relative;
     display: flex;
+    width: 100%;
+    height: 100%;
 }
 
-/* kill link coloring so the card decides */
 .cardLink,
 .cardLink:visited,
 .cardLink:hover,
 .cardLink:active {
+    display: block;
+    height: 100%;
     color: inherit !important;
     text-decoration: none !important;
 }
 
 .default {
-    max-width: 450px;
-    min-height: 120px;
+    width: 100%;
+    min-height: 156px;
     background: var(--glass-bg);
-    backdrop-filter: var(--glass-blur);
-    -webkit-backdrop-filter: var(--glass-blur);
-    border-radius: var(--border-radius-md);
+    border-radius: 1rem;
     border: 1px solid var(--glass-border);
     display: flex;
     align-items: center;
-    justify-content: flex-start;
-    padding: 12px 24px;
-    gap: 1rem;
-    font-weight: 600;
+    padding: 24px 28px 36px;
     color: var(--ifm-font-color-base);
-    box-shadow: var(--glass-shadow);
+    box-shadow: var(--shadow-card);
     position: relative;
-    transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275),
-        box-shadow 0.4s ease,
-        border-color 0.4s ease;
     cursor: pointer;
-    overflow: hidden;
+    transition: border-color 160ms ease, box-shadow 160ms ease;
 }
 
-.cardWrapper:hover .default {
-    transform: translateY(-8px);
-    box-shadow: 0 0 0 0.0625rem rgba(34, 53, 72, 0.12), 0 0.625rem 1.875rem 0 rgba(34, 53, 72, 0.22);
+.cardLink:hover .default,
+.cardLink:focus-visible .default {
     border-color: var(--ifm-color-primary);
+    box-shadow: var(--shadow-card-hover);
 }
 
-.default::before {
-    content: '';
+.cardLink:focus-visible {
+    outline: 2px solid var(--ifm-color-primary);
+    outline-offset: 4px;
+    border-radius: 1rem;
+}
+
+.default::after {
+    content: '↗';
     position: absolute;
-    top: 0;
-    left: -100%;
-    width: 100%;
-    height: 100%;
-    background: linear-gradient(90deg,
-            transparent,
-            rgba(255, 255, 255, 0.2),
-            transparent);
-    transition: 0.5s;
-}
-
-.cardWrapper:hover .default::before {
-    left: 100%;
-}
-
-.default ui5-icon,
-.icon {
-    color: var(--ifm-color-primary);
-    font-size: 2rem;
-    width: 2.5rem;
-    height: 2rem;
-    flex-shrink: 0;
-    transition: color 0.3s ease;
-    align-self: center;
-}
-
-.default:hover ui5-icon,
-.default:hover .icon {
-    color: var(--ifm-color-primary-dark);
-}
-
-.inline {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    flex: 1;
-    color: var(--ifm-font-color-base);
-    font-size: 1.125rem;
-    transition: color 0.3s ease;
-}
-
-.default:hover .inline {
-    color: var(--ifm-color-primary-dark);
+    right: 24px;
+    bottom: 16px;
+    color: var(--ifm-link-color);
+    font-size: 1.25rem;
+    pointer-events: none;
 }
 
 .default::part(root) {
     box-shadow: none;
     padding: 0;
+    border: 0;
     background: transparent;
 }
 
-.subtitle {
-    font-size: 0.875rem;
-    color: var(--ifm-color-content-secondary);
-    font-weight: 400;
-    line-height: 1.4;
-    margin-top: 4px;
+.inline {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    width: 100%;
+    min-width: 0;
+    font-size: 1.125rem;
+    color: var(--ifm-font-color-base);
+}
+
+.default ui5-icon,
+.icon {
+    color: var(--ifm-link-color);
+    width: 2rem;
+    height: 2rem;
+    flex-shrink: 0;
 }
 
 .spacing {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
+    min-width: 0;
     line-height: 1.4;
+    overflow-wrap: anywhere;
 }
 
-.spacing>div:first-child {
-    font-weight: 600;
+.spacing > div:first-child {
+    font-weight: 700;
     font-size: 1.125rem;
 }
 
+.subtitle {
+    font-size: 0.9375rem;
+    color: var(--ifm-color-content-secondary);
+    font-weight: 400;
+    line-height: 1.5;
+    margin-top: 8px;
+}
+
 .logo {
-    height: 32px;
     width: 64px;
+    height: 36px;
     object-fit: contain;
     flex-shrink: 0;
-    display: block;
 }
 
-/* NEW badge styles */
 .newBadge {
     position: absolute;
-    top: -12px;
-    left: 12px;
-    background: #0070f2;
+    top: -10px;
+    left: 20px;
+    z-index: 1;
+    padding: 3px 10px;
+    border-radius: 0.5rem;
+    background: var(--ifm-color-primary);
     color: white;
     font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.5px;
-    padding: 6px 16px;
-    border-radius: 1rem;
-    z-index: 9999;
-    text-transform: uppercase;
-    box-shadow: 0 0 0.125rem 0 rgba(34, 53, 72, 0.2), 0 0.125rem 0.25rem 0 rgba(34, 53, 72, 0.2);
-    border: 1px solid #d9d9d9;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275),
-        box-shadow 0.4s ease;
+    font-weight: 700;
 }
 
-.cardWrapper:hover .newBadge {
-    transform: translateY(-8px);
-    box-shadow: 0 0 0 0.0625rem rgba(34, 53, 72, 0.12), 0 0.625rem 1.875rem 0 rgba(34, 53, 72, 0.22);
-}
-
-/* Lock icon styles */
 .lockIconWrapper {
-    position: absolute !important;
-    top: 2px !important;
-    right: 7px !important;
-    z-index: 10 !important;
-    font-size: 1.3125rem !important;
-    color: var(--ifm-color-content-secondary);
-    transition: color 0.3s ease;
+    position: absolute;
+    top: 12px;
+    right: 16px;
     display: flex;
-    align-items: center;
-    justify-content: center;
+    color: var(--ifm-color-content-secondary);
 }
 
 .lockIconWrapper ui5-icon {
-    font-size: 1.3125rem !important;
-    width: 1.3125rem !important;
-    height: 1.3125rem !important;
+    width: 1rem;
+    height: 1rem;
+    color: inherit;
 }
 
-.default:hover .lockIconWrapper {
-    color: var(--ifm-color-primary);
-}
-
-/* Dark mode styles */
-[data-theme='dark'] .default {
-    background: var(--glass-bg);
-    border-color: var(--glass-border);
-    color: var(--ifm-font-color-base);
-    box-shadow: var(--glass-shadow);
-}
-
-[data-theme='dark'] .cardWrapper:hover .default {
-    border: 1px solid var(--ifm-color-primary-lighter);
-    box-shadow: 0 0 0.125rem 0 rgba(0, 0, 0, 0.4), 0 0.125rem 0.5rem 0 rgba(0, 0, 0, 0.4);
-}
-
-[data-theme='dark'] .default ui5-icon,
-[data-theme='dark'] .icon {
-    color: var(--ifm-color-primary-lighter);
-}
-
-[data-theme='dark'] .default:hover ui5-icon,
-[data-theme='dark'] .default:hover .icon {
-    color: var(--ifm-color-primary-lightest);
-}
-
-[data-theme='dark'] .inline {
-    color: var(--ifm-font-color-base);
-}
-
-[data-theme='dark'] .default:hover .inline {
-    color: var(--ifm-color-primary-lightest);
-}
-
-[data-theme='dark'] .lockIcon {
-    color: var(--ifm-color-content-secondary);
-}
-
-[data-theme='dark'] .default:hover .lockIcon {
-    color: var(--ifm-color-primary-lighter);
-}
-
-/* Disabled state styles */
 .disabled {
     opacity: 0.5;
     cursor: not-allowed;
@@ -223,132 +139,26 @@
 
 .disabledLink {
     cursor: not-allowed;
-    pointer-events: auto;
-}
-
-.disabled:hover {
-    background-color: var(--ifm-background-color);
-    box-shadow: var(--shadow-card);
-    border-color: var(--color-border-light);
-    transform: none;
-}
-
-[data-theme='dark'] .disabled {
-    opacity: 0.5;
-}
-
-[data-theme='dark'] .disabled:hover {
-    background-color: #272729;
-    border-color: #444950;
-    box-shadow: var(--shadow-card);
-    transform: none;
-}
-
-.disabled ui5-icon,
-.disabled .icon,
-.disabled .inline {
-    opacity: 0.5;
-}
-
-.disabled:hover ui5-icon,
-.disabled:hover .icon,
-.disabled:hover .inline {
-    color: inherit;
-}
-
-.disabled .lockIcon {
-    opacity: 1;
-}
-
-/* Responsive styles */
-@media (max-width: 996px) {
-    .default {
-        min-height: 100px;
-        padding: 20px;
-    }
-
-    .inline {
-        font-size: 1rem;
-    }
-
-    .spacing>div:first-child {
-        font-size: 1rem;
-    }
-
-    .default ui5-icon,
-    .icon {
-        font-size: 1.75rem;
-        width: 2rem;
-        height: 1.75rem;
-    }
 }
 
 @media (max-width: 600px) {
     .default {
-        min-height: 90px;
-        padding: 16px;
-        max-width: 100%;
+        min-height: 144px;
+        padding: 24px 20px 36px;
     }
 
     .inline {
-        font-size: 0.9375rem;
-    }
-
-    .spacing>div:first-child {
-        font-size: 0.9375rem;
-    }
-
-    .subtitle {
-        font-size: 0.8125rem;
-    }
-
-    .default ui5-icon,
-    .icon {
-        font-size: 1.5rem;
-        width: 1.75rem;
-        height: 1.5rem;
+        gap: 16px;
     }
 
     .logo {
-        height: 28px;
         width: 56px;
+        height: 32px;
     }
 }
 
-@media (max-width: 430px) {
+@media (prefers-reduced-motion: reduce) {
     .default {
-        min-height: 80px;
-        padding: 14px;
-    }
-
-    .inline {
-        font-size: 0.875rem;
-        gap: 0.75rem;
-    }
-
-    .spacing>div:first-child {
-        font-size: 0.875rem;
-    }
-
-    .subtitle {
-        font-size: 0.75rem;
-    }
-
-    .default ui5-icon,
-    .icon {
-        font-size: 1.25rem;
-        width: 1.5rem;
-        height: 1.25rem;
-    }
-
-    .logo {
-        height: 24px;
-        width: 48px;
-    }
-
-    .lockIcon {
-        top: 8px;
-        right: 8px;
-        font-size: 0.875rem;
+        transition: none;
     }
 }

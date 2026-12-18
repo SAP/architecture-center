@@ -1,11 +1,6 @@
-/* Viewpoint tiles for the /docs/ref-arch landing page.
-   The card look and hover behaviour deliberately match the homepage domain
-   cards (src/sections/TechnologyDomainSection.module.css): lift + glow, a
-   shimmer sweep, title colour shift, and an expanding "View" label. */
-
 .viewpoints {
     width: 100%;
-    margin: 8px 0 24px 0;
+    margin: 24px 0;
 }
 
 .group {
@@ -20,56 +15,54 @@
     font-size: 1.5rem;
     font-weight: 700;
     color: var(--ifm-font-color-base);
-    margin: 0 0 4px 0;
+    margin: 0 0 8px;
 }
 
 .groupSubtitle {
     font-size: 1rem;
     color: var(--ifm-color-content-secondary);
-    margin: 0 0 20px 0;
+    margin: 0 0 24px;
     line-height: 1.5;
 }
 
 .grid {
     display: grid;
-    /* Fixed track width = the landing page's card width ((1440 − 4×24) / 5 = 268px),
-       so ref-arch tiles are the same width as the homepage domain cards regardless of
-       this page's narrower content column. auto-fill packs as many 268px columns as fit. */
-    grid-template-columns: repeat(auto-fill, 260px);
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
     gap: 24px;
     width: 100%;
 }
 
-/* ── Card ── */
 .card {
-    background: var(--glass-bg);
-    backdrop-filter: var(--glass-blur);
-    -webkit-backdrop-filter: var(--glass-blur);
+    --tile-tint: #eef5ff;
+    --tile-accent: #0064d9;
+    background: linear-gradient(var(--tile-tint) 0 112px, var(--glass-bg) 112px);
     border: 1px solid var(--glass-border);
-    border-radius: var(--border-radius-md);
-    padding: 28px 24px;
-    text-decoration: none;
+    border-radius: 1rem;
+    padding: 24px;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275),
-        box-shadow 0.4s ease,
-        border-color 0.4s ease;
-    cursor: pointer;
-    /* Grid rows stretch cards equally. The minimum scales with text size, and
-       content can grow beyond it without hiding descriptions or links. */
-    min-height: 19.375rem;
+    min-height: 320px;
     min-width: 0;
+    text-decoration: none;
     box-shadow: var(--shadow-card);
-    overflow: hidden;
-    position: relative;
+    transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.card:nth-child(3n + 2) {
+    --tile-tint: #f3edff;
+    --tile-accent: #5d36ff;
+}
+
+.card:nth-child(3n) {
+    --tile-tint: #fff0f6;
+    --tile-accent: #d20a6d;
 }
 
 .card:hover,
 .card:focus-visible {
-    transform: translateY(-8px);
+    border-color: var(--ifm-color-primary);
     box-shadow: var(--shadow-card-hover);
-    border: 1px solid var(--ifm-color-primary);
     text-decoration: none;
 }
 
@@ -78,222 +71,97 @@
     outline-offset: 4px;
 }
 
-/* Shimmer sweep */
-.card::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: -100%;
-    width: 100%;
-    height: 100%;
-    background: linear-gradient(90deg,
-            transparent,
-            rgba(255, 255, 255, 0.2),
-            transparent);
-    transition: 0.5s;
-    z-index: 10;
-    pointer-events: none;
-}
-
-.card:hover::before,
-.card:focus-visible::before {
-    left: 100%;
-}
-
-/* ── Icon ── */
 .cardIcon {
-    width: 56px;
-    height: 56px;
-    background: white;
-    border-radius: 16px;
+    width: 48px;
+    height: 48px;
+    border-radius: 0.75rem;
     display: flex;
     align-items: center;
     justify-content: center;
-    margin-bottom: 18px;
+    margin-bottom: 56px;
     flex-shrink: 0;
-    box-shadow: var(--shadow-card);
-}
-
-.cardIcon svg {
-    width: 26px;
-    height: 26px;
-    background: var(--gradient-primary);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-}
-
-/* Highlighted tiles (AI & Machine Learning, Data & Analytics) use the accent
-   gradient for the icon and the view link, matching the homepage domain cards. */
-.highlighted .cardIcon {
-    background: var(--gradient-primary);
-    box-shadow: var(--shadow-card);
-}
-
-.highlighted .cardIcon svg {
-    background: none;
-    -webkit-background-clip: unset;
-    background-clip: unset;
-    -webkit-text-fill-color: unset;
+    background: var(--tile-accent);
     color: white;
 }
 
-/* ── Partner logo (shown instead of the glyph icon) ──
-   These are wide wordmark logos, so the WIDTH is the binding cap (like the
-   carousel) — otherwise a wide logo scales up to fill the height and looks
-   zoomed. Height is a secondary cap; aspect ratio is preserved. */
+.cardIcon svg {
+    width: 24px;
+    height: 24px;
+    color: inherit;
+}
+
+.highlighted {
+    --tile-tint: #f3edff;
+    --tile-accent: #5d36ff;
+}
+
 .cardLogo {
-    height: 40px;
+    height: 48px;
     display: flex;
     align-items: center;
-    justify-content: flex-start;
-    margin-bottom: 18px;
+    margin-bottom: 56px;
     flex-shrink: 0;
 }
 
 .logoImg {
     width: auto;
     height: auto;
-    max-width: 120px;
+    max-width: 140px;
     max-height: 40px;
     object-fit: contain;
     object-position: left center;
     display: block;
 }
 
-/* ── Title ── */
 .cardTitle {
-    font-size: 1.05rem;
+    font-size: 1.125rem;
     font-weight: 700;
-    color: #1a1a2e;
-    margin: 0 0 8px 0;
-    line-height: 1.3;
-    max-width: 100%;
-    overflow-wrap: anywhere;
-    flex-shrink: 0;
-    transition: color 0.3s ease;
-}
-
-.card:hover .cardTitle,
-.card:focus-visible .cardTitle {
-    color: var(--ifm-color-primary);
-}
-
-[data-theme='dark'] .cardTitle {
     color: var(--ifm-font-color-base);
-}
-
-[data-theme='dark'] .card:hover .cardTitle,
-[data-theme='dark'] .card:focus-visible .cardTitle {
-    color: var(--ifm-color-primary-lightest);
-}
-
-/* ── Description ── */
-.cardDescription {
-    font-size: 0.85rem;
-    color: #6b7280;
-    line-height: 1.55;
-    margin: 0 0 auto 0;
-    flex: 1 0 auto;
-    max-width: 100%;
+    margin: 0 0 12px;
+    line-height: 1.4;
     overflow-wrap: anywhere;
 }
 
-[data-theme='dark'] .cardDescription {
+.cardDescription {
+    font-size: 0.9375rem;
     color: var(--ifm-color-content-secondary);
+    line-height: 1.5;
+    margin: 0 0 auto;
+    overflow-wrap: anywhere;
 }
 
-/* ── View link ── */
 .viewLink {
     display: inline-flex;
     align-items: center;
+    gap: 8px;
+    margin-top: 24px;
+    color: var(--ifm-link-color);
+    font-size: 0.875rem;
     font-weight: 600;
-    margin-top: 16px;
-    max-width: 100%;
-    flex-shrink: 0;
-    overflow: hidden;
 }
 
 .viewLinkText {
-    font-size: 0.875rem;
-    color: var(--ifm-color-primary);
-    max-width: 0;
-    max-height: 0;
-    opacity: 0;
-    overflow: hidden;
-    min-width: 0;
-    white-space: normal;
     overflow-wrap: anywhere;
-    transition: opacity 0.3s ease, margin-right 0.4s ease;
-    margin-right: 0;
 }
 
 .viewLinkArrow {
-    font-size: 1.75rem;
-    color: var(--ifm-color-primary);
+    font-size: 1.25rem;
     flex-shrink: 0;
-    transition: transform 0.3s ease;
 }
 
-.card:hover .viewLinkText,
-.card:focus-visible .viewLinkText {
-    max-width: 12em;
-    max-height: none;
-    opacity: 1;
-    margin-right: 4px;
+[data-theme='dark'] .card {
+    --tile-tint: #1d344c;
 }
 
-.card:hover .viewLinkArrow,
-.card:focus-visible .viewLinkArrow {
-    transform: translateX(4px);
+[data-theme='dark'] .card:nth-child(3n + 2),
+[data-theme='dark'] .highlighted {
+    --tile-tint: #30264b;
 }
 
-/* Highlighted tiles use the gradient for the view link too. */
-.highlighted .viewLinkText {
-    background: var(--gradient-primary);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
+[data-theme='dark'] .card:nth-child(3n) {
+    --tile-tint: #422637;
 }
 
-.highlighted .viewLinkArrow {
-    background: var(--gradient-primary);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-}
-
-/* ── Dark mode card ── */
-[data-theme='dark'] .card:hover,
-[data-theme='dark'] .card:focus-visible {
-    border: 1px solid var(--ifm-color-primary-lighter);
-    box-shadow: var(--glass-shadow);
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .card,
-    .card::before,
-    .cardTitle,
-    .viewLinkText,
-    .viewLinkArrow {
-        transition: none;
-    }
-
-    .card:hover,
-    .card:focus-visible,
-    .card:hover .viewLinkArrow,
-    .card:focus-visible .viewLinkArrow {
-        transform: none;
-    }
-
-    .card::before {
-        display: none;
-    }
-}
-
-/* ── Responsive ──
-   auto-fill handles the column count at every width; drop to a single full-width
-   card on phones so a fixed 268px track never overflows a narrow screen. */
 @media (max-width: 600px) {
     .grid {
         grid-template-columns: 1fr;
@@ -302,5 +170,11 @@
 
     .groupHeading {
         font-size: 1.3rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .card {
+        transition: none;
     }
 }

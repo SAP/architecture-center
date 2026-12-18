@@ -1,7 +1,7 @@
 // Set Docusaurus theme immediately to prevent FOUC in Safari
 const setDocusaurusTheme = `(function() {
-    // Default to dark mode as per docusaurus config
-    var theme = 'dark';
+    // Match Docusaurus's light default before React and UI5 mount.
+    var theme = 'light';
     try {
         var stored = window['localStorage'].getItem('theme');
         if (stored === 'light' || stored === 'dark') {
@@ -16,17 +16,17 @@ const callInitTheme = `(function() {
     configScript.type = 'application/json';
     configScript.setAttribute('data-ui5-config', '');
 
-    // assumes docusaurus's default mode is set to 'dark'
-    let theme = 'sap_horizon_dark';
+    // Keep UI5's first paint in sync with the Docusaurus preference.
+    let theme = 'sap_horizon';
     try {
-        if (window['localStorage'].getItem('theme') === 'light') theme = 'sap_horizon';
+        if (window['localStorage'].getItem('theme') === 'dark') theme = 'sap_horizon_dark';
     } catch {}
 
     configScript.textContent = JSON.stringify({ theme: theme });
     document.head.appendChild(configScript);
 })();`;
 
-// init ui5 theme inline in script tag to prevent dark mode FOUC (Flash of Unstyled Content)
+// Initialize both themes inline to prevent a mismatched first paint.
 export default () => {
     return {
         name: 'init-ui5-theme',

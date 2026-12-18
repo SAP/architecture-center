@@ -7,12 +7,13 @@ html[data-theme='dark'] .tag:hover {
 }
 
 .docCard {
-  height: var(--card-height-desktop);
+  min-height: var(--card-height-desktop);
   cursor: pointer;
   border-radius: var(--border-radius-lg);
   overflow: hidden;
-  transition: all 0.3s ease-in-out;
-  background-color: var(--ifm-card-background);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+  background-color: var(--glass-bg);
+  border: 1px solid var(--glass-border);
   box-shadow: var(--shadow-card);
   display: flex;
   flex-direction: column;
@@ -21,9 +22,8 @@ html[data-theme='dark'] .tag:hover {
 }
 
 .docCard:hover {
-  background-color: var(--ifm-hover-overlay);
+  border-color: var(--ifm-link-color);
   box-shadow: var(--shadow-card-hover);
-  transform: translateY(-5px);
 }
 
 .cardBanner {
@@ -106,7 +106,7 @@ html[data-theme='dark'] .tag:hover {
 
 .lastUpdateText {
   cursor: pointer;
-  color: gray;
+  color: var(--ifm-color-content-secondary);
   font-size: var(--sapFontSmallSize);
   padding-right: 3px;
   font-style: italic;
@@ -120,7 +120,7 @@ html[data-theme='dark'] .tag:hover {
 /* Tablet and Mobile styles */
 @media (max-width: 996px) {
   .docCard {
-    height: var(--card-height-tablet);
+    min-height: var(--card-height-tablet);
     margin-bottom: 20px;
   }
 }
@@ -128,7 +128,7 @@ html[data-theme='dark'] .tag:hover {
 /* Small mobile styles */
 @media (max-width: 430px) {
   .docCard {
-    height: var(--card-height-mobile);
+    min-height: var(--card-height-mobile);
     margin-bottom: 20px;
   }
 }
