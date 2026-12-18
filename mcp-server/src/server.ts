@@ -2,11 +2,14 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { resolveContentPath } from "./content-path.js";
 import { MarkdownProvider } from "./markdown-provider.js";
+import { findRelatedDocuments } from "./search.js";
 import type { ContentProvider } from "./content-provider.js";
 import type { ArchitectureDocument, SearchResult } from "./types.js";
 
 const DEFAULT_SEARCH_LIMIT = 10;
 const MAX_SEARCH_LIMIT = 50;
+const DEFAULT_RELATED_LIMIT = 5;
+const MAX_RELATED_LIMIT = 20;
 
 // Upper bounds on tool arguments, far above real use (longest tag: 17 characters,
 // at most 7 tags per document, ids under 10 characters). They keep a hostile or
@@ -388,6 +391,114 @@ export function createServer(provider: ContentProvider): McpServer {
                         tags: document.tags,
                         keywords: document.keywords,
                         content: document.content
+                    }, null, 2)
+                }]
+            };
+        }
+    );
+
+    server.registerTool(
+        "get_related_architectures",
+        {
+            title: "Get Related Architectures",
+            description:
+                "Given a SAP reference architecture document ID, find other architectures that are related or similar. " +
+                "Useful for exploring: 'I found architecture X, what else is similar?' " +
+                "Relatedness is based on shared tags (rarer tags signal stronger relation), shared keywords, " +
+                "and title/description similarity. Each result includes a relatedness score and the signals " +
+                "that contributed (shared tags, keywords, similarity). " +
+                "When you mention an architecture, use its title and link it with its `url`; " +
+                "never cite internal identifiers such as ids or folder names. " +
+                "Archived architectures (retired/obsolete, not current guidance) are excluded by default; " +
+                "set `includeArchived` to include them. Results flagged `archived: true` must not be " +
+                "presented as current guidance.",
+            inputSchema: {
+                id: z.string().min(1).describe("Architecture document ID to find related documents for"),
+                includeArchived: z.boolean().optional()
+                    .describe("Also return archived (retired/obsolete, unsupported) architectures. Default false."),
+                limit: z.number().int().min(1).max(MAX_RELATED_LIMIT).optional()
+                    .describe(`Maximum number of related architectures to return (default ${DEFAULT_RELATED_LIMIT}, max ${MAX_RELATED_LIMIT})`)
+            },
+            annotations: {
+                readOnlyHint: true
+            }
+        },
+        async ({ id, includeArchived = false, limit = DEFAULT_RELATED_LIMIT }) => {
+
+            const sourceDocument = await provider.getDocument(id);
+
+            if (!sourceDocument) {
+                return {
+                    isError: true,
+                    content: [{
+                        type: "text",
+                        text: `Architecture not found: ${id}`
+                    }]
+                };
+            }
+
+            const allDocuments = await provider.getAllDocuments();
+            let related = findRelatedDocuments(sourceDocument, allDocuments);
+
+            // Filter out demo pages unless explicitly requested
+            related = related.filter(r => !hasTag(r.document, DEMO_TAG));
+
+            // Filter archived documents unless requested
+            let archivedExcluded = 0;
+            if (!includeArchived) {
+                const current = related.filter(r => !isArchived(r.document));
+                archivedExcluded = related.length - current.length;
+                related = current;
+            }
+
+            const totalRelated = related.length;
+            related = related.slice(0, limit);
+
+            // Build parent lookup for sub-pages
+            const architectures = new Map<string, { id: string; title: string; url: string }>();
+            for (const doc of allDocuments) {
+                if (isTopLevel(doc) && doc.architectureId) {
+                    architectures.set(doc.architectureId, { id: doc.id, title: doc.title, url: pageUrl(doc) });
+                }
+            }
+
+            const results = related.map(r => {
+                const topLevel = isTopLevel(r.document);
+                const parent = r.document.architectureId
+                    ? architectures.get(r.document.architectureId)
+                    : undefined;
+
+                return {
+                    id: r.document.id,
+                    title: r.document.title,
+                    url: pageUrl(r.document),
+                    kind: topLevel ? "architecture" : "page",
+                    ...(!topLevel && parent ? { partOf: parent } : {}),
+                    description: r.document.description,
+                    tags: r.document.tags,
+                    archived: isArchived(r.document),
+                    relatednessScore: r.relatednessScore,
+                    sharedTags: r.sharedTags,
+                    sharedKeywords: r.sharedKeywords,
+                    signals: r.signals
+                };
+            });
+
+            return {
+                content: [{
+                    type: "text",
+                    text: JSON.stringify({
+                        sourceId: sourceDocument.id,
+                        sourceTitle: sourceDocument.title,
+                        totalRelated,
+                        returned: results.length,
+                        ...(archivedExcluded > 0
+                            ? { archivedExcluded, archivedNote: "Archived (retired/obsolete) architectures were left out; set includeArchived to true to include them." }
+                            : {}),
+                        ...(results.some(r => r.archived)
+                            ? { archivedWarning: ARCHIVED_WARNING }
+                            : {}),
+                        results
                     }, null, 2)
                 }]
             };
