@@ -214,63 +214,27 @@ const config: Config = {
                     items: [
                         {
                             type: 'html',
-                            value: '<strong>Technology Domains</strong>',
+                            value: '<strong class="navbar-dropdown-header navbar-icon-enablement">Technology Domains</strong>',
                         },
                         {
                             type: 'html',
-                            value: `<a class="dropdown__link" href="${baseUrl}docs/ref-arch?expanded=ai">AI & Machine Learning</a>`,
+                            value: `<a class="dropdown__link navbar-arrow-link" href="${baseUrl}docs/ref-arch?expanded=ai">AI & Machine Learning</a>`,
                         },
                         {
                             type: 'html',
-                            value: `<a class="dropdown__link" href="${baseUrl}docs/ref-arch?expanded=appdev">Application Development & Automation</a>`,
+                            value: `<a class="dropdown__link navbar-arrow-link" href="${baseUrl}docs/ref-arch?expanded=appdev">Application Development & Automation</a>`,
                         },
                         {
                             type: 'html',
-                            value: `<a class="dropdown__link" href="${baseUrl}docs/ref-arch?expanded=data">Data & Analytics</a>`,
+                            value: `<a class="dropdown__link navbar-arrow-link" href="${baseUrl}docs/ref-arch?expanded=data">Data & Analytics</a>`,
                         },
                         {
                             type: 'html',
-                            value: `<a class="dropdown__link" href="${baseUrl}docs/ref-arch?expanded=integration">Integration</a>`,
+                            value: `<a class="dropdown__link navbar-arrow-link" href="${baseUrl}docs/ref-arch?expanded=integration">Integration</a>`,
                         },
                         {
                             type: 'html',
-                            value: `<a class="dropdown__link" href="${baseUrl}docs/ref-arch?expanded=opsec">Operation & Security</a>`,
-                        },
-                        {
-                            type: 'html',
-                            value: '<hr style="margin: 0.3rem 0;">',
-                        },
-                        {
-                            type: 'html',
-                            value: '<strong>Technology Partners</strong>',
-                        },
-                        {
-                            type: 'html',
-                            value: `<a class="dropdown__link" href="${baseUrl}docs/ref-arch?partners=aws">Amazon Web Services</a>`,
-                        },
-                        {
-                            type: 'html',
-                            value: `<a class="dropdown__link" href="${baseUrl}docs/ref-arch?partners=databricks">Databricks</a>`,
-                        },
-                        {
-                            type: 'html',
-                            value: `<a class="dropdown__link" href="${baseUrl}docs/ref-arch?partners=gcp">Google Cloud Platform</a>`,
-                        },
-                        {
-                            type: 'html',
-                            value: `<a class="dropdown__link" href="${baseUrl}docs/ref-arch?partners=ibm">IBM</a>`,
-                        },
-                        {
-                            type: 'html',
-                            value: `<a class="dropdown__link" href="${baseUrl}docs/ref-arch?partners=azure">Microsoft Azure</a>`,
-                        },
-                        {
-                            type: 'html',
-                            value: `<a class="dropdown__link" href="${baseUrl}docs/ref-arch?partners=nvidia">Nvidia</a>`,
-                        },
-                        {
-                            type: 'html',
-                            value: `<a class="dropdown__link" href="${baseUrl}docs/ref-arch?partners=snowflake">Snowflake</a>`,
+                            value: `<a class="dropdown__link navbar-arrow-link" href="${baseUrl}docs/ref-arch?expanded=opsec">Operation & Security</a>`,
                         },
                         {
                             type: 'html',
@@ -278,15 +242,51 @@ const config: Config = {
                         },
                         {
                             type: 'html',
-                            value: '<strong>Other Viewpoints</strong>',
+                            value: '<strong class="navbar-dropdown-header navbar-icon-people-connected">Technology Partners</strong>',
                         },
                         {
                             type: 'html',
-                            value: `<a class="dropdown__link" href="${baseUrl}docs/ref-arch?communityContent=true">Community Content</a>`,
+                            value: `<a class="dropdown__link navbar-arrow-link" href="${baseUrl}docs/ref-arch?partners=aws">Amazon Web Services</a>`,
                         },
                         {
                             type: 'html',
-                            value: `<a class="dropdown__link" href="${baseUrl}docs/ref-arch?archive=true">Archived Documents</a>`,
+                            value: `<a class="dropdown__link navbar-arrow-link" href="${baseUrl}docs/ref-arch?partners=databricks">Databricks</a>`,
+                        },
+                        {
+                            type: 'html',
+                            value: `<a class="dropdown__link navbar-arrow-link" href="${baseUrl}docs/ref-arch?partners=gcp">Google Cloud Platform</a>`,
+                        },
+                        {
+                            type: 'html',
+                            value: `<a class="dropdown__link navbar-arrow-link" href="${baseUrl}docs/ref-arch?partners=ibm">IBM</a>`,
+                        },
+                        {
+                            type: 'html',
+                            value: `<a class="dropdown__link navbar-arrow-link" href="${baseUrl}docs/ref-arch?partners=azure">Microsoft Azure</a>`,
+                        },
+                        {
+                            type: 'html',
+                            value: `<a class="dropdown__link navbar-arrow-link" href="${baseUrl}docs/ref-arch?partners=nvidia">Nvidia</a>`,
+                        },
+                        {
+                            type: 'html',
+                            value: `<a class="dropdown__link navbar-arrow-link" href="${baseUrl}docs/ref-arch?partners=snowflake">Snowflake</a>`,
+                        },
+                        {
+                            type: 'html',
+                            value: '<hr style="margin: 0.3rem 0;">',
+                        },
+                        {
+                            type: 'html',
+                            value: '<strong class="navbar-dropdown-header navbar-icon-switch-views">Other Viewpoints</strong>',
+                        },
+                        {
+                            type: 'html',
+                            value: `<a class="dropdown__link navbar-arrow-link" href="${baseUrl}docs/ref-arch?communityContent=true">Community Content</a>`,
+                        },
+                        {
+                            type: 'html',
+                            value: `<a class="dropdown__link navbar-arrow-link" href="${baseUrl}docs/ref-arch?archive=true">Archived Documents</a>`,
                         },
                     ],
                 },
@@ -300,48 +300,81 @@ const config: Config = {
                     position: 'left',
                     items: [
                         {
-                            label: 'Explore the News Articles',
-                            to: '/news-all',
+                            type: 'html',
+                            value: '<strong class="navbar-dropdown-header">Discover the site</strong>',
                         },
                         {
-                            label: 'Explore the Reference Architectures',
+                            label: 'Lastest News',
+                            to: '/news-all',
+                            className: 'navbar-icon-newspaper',
+                        },
+                        {
+                            label: 'Latest Reference Architectures',
                             to: '/ref-arch-updates',
+                            className: 'navbar-icon-documents',
                         },
                         {
                             type: 'html',
                             value: '<hr style="margin: 0.3rem 0;">',
                         },
                         {
-                            label: 'Discover the AI-native North Star architecture',
-                            to: '/docs/ai-native-north-star-architecture',
-                            sidebarid: 'northStarSidebar',
+                            type: 'html',
+                            value: '<strong class="navbar-dropdown-header">Explore our topic areas</strong>',
                         },
                         {
-                            label: 'Discover the AI Golden Path',
+                            label: 'AI-native North Star architecture',
+                            to: '/docs/ai-native-north-star-architecture',
+                            sidebarid: 'northStarSidebar',
+                            className: 'navbar-icon-ai',
+                        },
+                        {
+                            label: 'AI Golden Path',
                             to: '/docs/ai-golden-path',
                             sidebarid: 'goldenPathSidebar',
+                            className: 'navbar-icon-map-3',
                         },
                         {
                             label: 'Global Standards for Agentic AI',
                             to: '/docs/global-standards-for-agentic-ai',
                             sidebarid: 'globalStandardsForAgenticAISidebar',
+                            className: 'navbar-icon-bbyd-active-sales',
                         },
                         {
-                            label: 'Browse the Reference Architectures',
+                            label: 'Reference Architectures',
                             to: '/docs/ref-arch',
+                            className: 'navbar-icon-documents',
                         },
                         {
                             type: 'html',
                             value: '<hr style="margin: 0.3rem 0;">',
                         },
                         {
-                            label: 'Launch Quick Start',
-                            to: '/quick-start',
+                            type: 'html',
+                            value: '<strong class="navbar-dropdown-header">The Tools</strong>',
                         },
                         {
-                            label: 'Access the Community of Practice',
+                            label: 'Quick Start - Our WYSIWYG tool',
+                            to: '/quick-start',
+                            className: 'navbar-icon-write-new-document',
+                        },
+                        {
+                            label: 'AI Native Architecture Advisor',
+                            href: 'https://skills.cloud.sap/plugins/SAP/ai-native-architecture-advisor/ai-native-architecture-advisor',
+                            className: 'navbar-icon-da',
+                        },
+                        {
+                            type: 'html',
+                            value: '<hr style="margin: 0.3rem 0;">',
+                        },
+                        {
+                            type: 'html',
+                            value: '<strong class="navbar-dropdown-header">The Community of Practice</strong>',
+                        },
+                        {
+                            label: 'Guidelines for contributing',
                             to: '/docs/community/intro/',
                             sidebarid: 'communitySidebar',
+                            className: 'navbar-icon-group',
                         },
                     ],
                 },
