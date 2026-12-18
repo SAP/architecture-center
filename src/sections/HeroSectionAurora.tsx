@@ -19,9 +19,9 @@ const DOT_SIZES = [
     { r: 2.6, share: 0.15 }, // large  — 15%
 ];
 
-// Endpoints of the site gradient --gradient-primary (#465BE5 → #CD00BE).
-const GRADIENT_START = [70, 91, 229];
-const GRADIENT_END = [205, 0, 190];
+// Endpoints of the light Horizon blue blob family (#0070f2 → #89d1ff).
+const GRADIENT_START = [0, 112, 242];
+const GRADIENT_END = [137, 209, 255];
 
 // Blob colour zones as fractions of the gradient (relative weights — they do
 // not have to sum to 1, they're normalised). One blob is sampled from the first
@@ -29,7 +29,7 @@ const GRADIENT_END = [205, 0, 190];
 // of those two. e.g. { low: 0.3, mid: 0.4, high: 0.3 } → 30% / 40% / 30%.
 const BLOB_COLOR_ZONES = { low: 0.3, mid: 0.4, high: 0.3 };
 
-// Sample a colour from the site gradient at position t (0 = start, 1 = end).
+// Sample a colour from the Horizon blue blob family at position t (0 = start, 1 = end).
 function gradientColor(t: number): string {
     const mix = GRADIENT_START.map((s, i) => Math.round(s + t * (GRADIENT_END[i] - s)));
     return `rgb(${mix[0]}, ${mix[1]}, ${mix[2]})`;
@@ -151,8 +151,9 @@ export default function HeroSectionAurora(): JSX.Element {
             blob.style.left = `calc(${cx}vw - 19.2vmax)`;
             blob.style.top = `calc(${cy}vh - 19.2vmax)`;
             blob.style.setProperty('--blob-color', gradientColor(ts[i]));
-            // Random opacity within +/-30% of the 0.32 base (~0.22 .. 0.42).
-            blob.style.setProperty('--blob-opacity', (0.32 * (0.7 + Math.random() * 0.6)).toFixed(3));
+            // Random opacity within +/-30% of the 0.08 base (~0.056 .. 0.104)
+            // so the blue blobs stay faint and the page reads clean/light.
+            blob.style.setProperty('--blob-opacity', (0.08 * (0.7 + Math.random() * 0.6)).toFixed(3));
         });
         const id = requestAnimationFrame(() => {
             for (const blob of blobs) blob.style.opacity = '1';

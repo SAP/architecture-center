@@ -261,9 +261,9 @@
     justify-content: space-between;
     width: 100%;
     padding: 12px 14px;
-    background: linear-gradient(57.5deg, rgba(70, 91, 229, 0.2) 0%, rgba(205, 0, 190, 0.2) 100%);
-    border: 1px solid rgba(150, 80, 210, 0.25);
-    border-radius: 10px;
+    background: rgba(0, 112, 242, 0.08);
+    border: 1px solid rgba(0, 112, 242, 0.2);
+    border-radius: 0.5rem;
     color: var(--ifm-font-color-base);
     font-size: 14px;
     font-weight: 500;
@@ -276,7 +276,7 @@
 }
 
 .sectionToggle:hover {
-    background: linear-gradient(57.5deg, rgba(70, 91, 229, 0.35) 0%, rgba(205, 0, 190, 0.35) 100%);
+    background: rgba(0, 112, 242, 0.14);
     transform: translateY(-1px);
 }
 

@@ -38,7 +38,7 @@
 
 .cardWrapper:hover .default {
     transform: translateY(-8px);
-    box-shadow: 0 12px 40px rgba(0, 112, 242, 0.25);
+    box-shadow: 0 0 0 0.0625rem rgba(34, 53, 72, 0.12), 0 0.625rem 1.875rem 0 rgba(34, 53, 72, 0.22);
     border-color: var(--ifm-color-primary);
 }
 
@@ -129,25 +129,26 @@
     position: absolute;
     top: -12px;
     left: 12px;
-    background: linear-gradient(57.5deg, #465BE5 0%, #CD00BE 100%);
+    background: #0070f2;
     color: white;
     font-size: 0.75rem;
     font-weight: 600;
     letter-spacing: 0.5px;
     padding: 6px 16px;
-    border-radius: 20px;
+    border-radius: 1rem;
     z-index: 9999;
     text-transform: uppercase;
-    box-shadow: 0 2px 12px rgba(93, 54, 255, 0.4);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    backdrop-filter: blur(10px);
+    box-shadow: 0 0 0.125rem 0 rgba(34, 53, 72, 0.2), 0 0.125rem 0.25rem 0 rgba(34, 53, 72, 0.2);
+    border: 1px solid #d9d9d9;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
     transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275),
         box-shadow 0.4s ease;
 }
 
 .cardWrapper:hover .newBadge {
     transform: translateY(-8px);
-    box-shadow: 0 8px 24px rgba(93, 54, 255, 0.6);
+    box-shadow: 0 0 0 0.0625rem rgba(34, 53, 72, 0.12), 0 0.625rem 1.875rem 0 rgba(34, 53, 72, 0.22);
 }
 
 /* Lock icon styles */
@@ -184,7 +185,7 @@
 
 [data-theme='dark'] .cardWrapper:hover .default {
     border: 1px solid var(--ifm-color-primary-lighter);
-    box-shadow: 0 12px 40px rgba(0, 112, 242, 0.4);
+    box-shadow: 0 0 0.125rem 0 rgba(0, 0, 0, 0.4), 0 0.125rem 0.5rem 0 rgba(0, 0, 0, 0.4);
 }
 
 [data-theme='dark'] .default ui5-icon,

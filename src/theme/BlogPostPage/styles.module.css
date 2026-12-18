@@ -12,7 +12,7 @@
     backdrop-filter: var(--glass-blur);
     -webkit-backdrop-filter: var(--glass-blur);
     border: 1px solid var(--glass-border);
-    border-radius: 24px;
+    border-radius: 0.5rem;
     box-shadow: var(--glass-shadow);
     transition: transform 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275),
         box-shadow 0.25s ease,
@@ -22,7 +22,7 @@
 
 .backButton:hover {
     transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(0, 112, 242, 0.25);
+    box-shadow: 0 0 0 0.0625rem rgba(34, 53, 72, 0.12), 0 0.625rem 1.875rem 0 rgba(34, 53, 72, 0.22);
     border-color: var(--ifm-color-primary);
     color: var(--ifm-color-primary);
     text-decoration: none;
@@ -52,7 +52,7 @@
 }
 
 [data-theme='dark'] .backButton:hover {
-    box-shadow: 0 6px 20px rgba(0, 112, 242, 0.4);
+    box-shadow: 0 0 0.125rem 0 rgba(0, 0, 0, 0.4), 0 0.125rem 0.5rem 0 rgba(0, 0, 0, 0.4);
     border-color: var(--ifm-color-primary-lighter);
     color: var(--ifm-color-primary-lighter);
 }

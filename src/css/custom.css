@@ -5,45 +5,46 @@
  */
 
 /* You can override the Infima variables here. For their default values, see node_modules/infima/dist/css/default/default.css */
-/* Since defaultMode is 'dark', :root uses dark colors to prevent FOUC */
+/* HORIZON PROTOTYPE: default mode is now 'light', so :root holds SAP Horizon light
+   values to prevent FOUC. Dark mode overrides live under [data-theme='dark']. */
 :root {
     --ifm-font-family-base: '72', Arial, Helvetica, 'sans-serif';
-    /* Dark mode colors as default */
-    --ifm-font-color-base: #eaecee;
-    --ifm-link-color: #4db1ff;
-    --navcard-text-default: #b0c4d8;
-    --navcard-text-hover: #4db1ff;
-    --ifm-color-primary: #d1efff;
-    --ifm-color-primary-dark: #439ddd;
-    --ifm-color-primary-darker: #4684e8;
-    --ifm-color-primary-darkest: #0e85ca;
-    --ifm-color-primary-light: #71d6f5;
-    --ifm-color-primary-lighter: #7adcff;
-    --ifm-color-primary-lightest: #8dc2f7;
-    --ifm-color-secondary: #7858ff;
+    /* SAP Horizon light palette */
+    --ifm-font-color-base: #131e29;          /* sapTextColor */
+    --ifm-link-color: #0064d9;               /* sapLinkColor */
+    --navcard-text-default: #556b82;         /* sapContent_LabelColor */
+    --navcard-text-hover: #0070f2;           /* sapBrandColor */
+    --ifm-color-primary: #0070f2;            /* sapBrandColor */
+    --ifm-color-primary-dark: #0064d9;       /* sapHighlightColor */
+    --ifm-color-primary-darker: #0058cf;
+    --ifm-color-primary-darkest: #00409f;
+    --ifm-color-primary-light: #3d8ff5;
+    --ifm-color-primary-lighter: #66a9f7;
+    --ifm-color-primary-lightest: #e1f4ff;   /* sapInformationBackground */
+    --ifm-color-secondary: #5d36ff;          /* Horizon accent */
     --ifm-color-secondary-dark: #a9b4be;
-    --ifm-background-color: #1b1b1d;
-    --ifm-sidebar-selected-item-background-color: #0a6ed1;
-    --ifm-navbar-link-hover-color: #8396a8;
+    --ifm-background-color: #ffffff;         /* content surface (app bg = #f5f6f7) */
+    --ifm-sidebar-selected-item-background-color: #e1f4ff;
+    --ifm-navbar-link-hover-color: #0070f2;
     --ifm-dropdown-font-weight: 400;
-    --ifm-breadcrumb-color-active: #4db1ff;
-    --ifm-menu-color-active: #4db1ff;
+    --ifm-breadcrumb-color-active: #0070f2;
+    --ifm-menu-color-active: #0070f2;
     --ifm-code-font-size: 95%;
-    --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.3);
-    --ifm-footer-link-color: #8396a8;
-    --ifm-footer-link-hover-color: #6e7f8e;
+    --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.1);
+    --ifm-footer-link-color: #556b82;
+    --ifm-footer-link-hover-color: #0070f2;
     --ifm-footer-title-color: var(--ifm-font-color-base);
     --doc-sidebar-width: 350px !important;
     --doc-sidebar-hidden-width: 30px;
     --ifm-table-cell-padding: 0.25rem 0.5rem;
     --ifm-menu-link-padding-vertical: 0.375rem;
     --ifm-menu-link-padding-horizontal: 0.75rem;
-    --navcard-border-default: #bbbbbb;
-    --navcard-border-hover: #0065b3;
+    --navcard-border-default: #d9d9d9;       /* sapShell_BorderColor */
+    --navcard-border-hover: #0070f2;
 
-    /* Morning Horizon's color for icons */
-    --navcard-icon-default: #4a5d6f;
-    --navcard-icon-hover: #0065b3;
+    /* Horizon icon colors */
+    --navcard-icon-default: #556b82;
+    --navcard-icon-hover: #0070f2;
 
     /* Custom spacing scale */
     --spacing-xs: 0.25rem;
@@ -53,16 +54,16 @@
     --spacing-xl: 2rem;
     --spacing-xxl: 3rem;
 
-    /* Custom shadow values */
-    --shadow-card: 0 2px 6px rgba(0, 0, 0, 0.1);
-    --shadow-card-hover: 0px 6px 16px rgba(0, 112, 242, 0.4);
-    --shadow-filter: 0px 4px 10px rgba(0, 0, 0, 0.1);
+    /* Horizon shadows (sapContent_Shadow0 / raised) — neutral, no colored glow */
+    --shadow-card: 0 0 0.125rem 0 rgba(34, 53, 72, 0.2), 0 0.125rem 0.25rem 0 rgba(34, 53, 72, 0.2);
+    --shadow-card-hover: 0 0 0 0.0625rem rgba(34, 53, 72, 0.12), 0 0.625rem 1.875rem 0 rgba(34, 53, 72, 0.22);
+    --shadow-filter: 0 0 0.125rem 0 rgba(34, 53, 72, 0.2), 0 0.125rem 0.25rem 0 rgba(34, 53, 72, 0.2);
 
-    /* Custom border radius */
-    --border-radius-sm: 8px;
-    --border-radius-md: 12px;
-    --border-radius-lg: 20px;
-    --border-radius-xl: 24px;
+    /* Horizon border radii */
+    --border-radius-sm: 0.5rem;   /* 8px — button radius */
+    --border-radius-md: 0.75rem;  /* 12px — element/card radius */
+    --border-radius-lg: 0.75rem;  /* element/card radius */
+    --border-radius-xl: 1rem;     /* 16px — tile radius */
 
     /* Custom breakpoints */
     --breakpoint-tablet: 996px;
@@ -85,36 +86,40 @@
     --container-padding-tablet: 16px;
     --container-padding-mobile: 8px;
 
-    /* Semantic colors for repeated values */
-    --color-border-light: #e0e0e0;
+    /* Semantic colors for repeated values (Horizon) */
+    --color-border-light: #d9d9d9;
     --color-background-dark-secondary: #1e1e1e;
     --color-linkedin: #0a66c2;
-    --color-text-muted: #666;
-    --color-sap-primary: #002a86;
+    --color-text-muted: #556b82;
+    --color-sap-primary: #0070f2;
 
     /* Dark mode colors */
     --text-color-dark-mode: #ccc;
 
-    /* Glassmorphism Tokens */
-    --glass-bg: rgba(255, 255, 255, 0.7);
-    --glass-border: rgba(255, 255, 255, 0.3);
-    --glass-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.15);
-    --glass-blur: blur(12px);
+    /* Flattened "glass" tokens -> Horizon white card surface (no blur) */
+    --glass-bg: #ffffff;
+    --glass-border: #d9d9d9;
+    --glass-shadow: 0 0 0.125rem 0 rgba(34, 53, 72, 0.2), 0 0.125rem 0.25rem 0 rgba(34, 53, 72, 0.2);
+    --glass-blur: blur(0);
 
-    /* Modern Gradients */
-    --gradient-primary: linear-gradient(57.5deg, #465BE5 0%, #CD00BE 100%);
-    --gradient-premium: linear-gradient(57.5deg, #465BE5 0%, #CD00BE 100%);
-    --gradient-dark: linear-gradient(135deg, #001848 0%, #003366 100%);
+    /* Neutralized gradients -> solid Horizon blue (safe with background-clip: text) */
+    --gradient-primary: linear-gradient(#0070f2, #0070f2);
+    --gradient-premium: linear-gradient(#0070f2, #0070f2);
+    --gradient-dark: linear-gradient(#f5f6f7, #f5f6f7);
 
     /*alert color*/
     --alert-color: #ffc933;
 }
 
 [data-theme='dark'] {
-    --glass-bg: rgba(14, 15, 25, 0.7);
-    --glass-border: rgba(255, 255, 255, 0.1);
-    --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.4);
-    --ifm-sidebar-selected-item-background-color: rgba(10, 110, 209, 0.2);
+    --glass-bg: #1c2530;
+    --glass-border: #2b3640;
+    --glass-shadow: 0 0 0.125rem 0 rgba(0, 0, 0, 0.4), 0 0.125rem 0.5rem 0 rgba(0, 0, 0, 0.4);
+    --glass-blur: blur(0);
+    --gradient-primary: linear-gradient(#66a9f7, #66a9f7);
+    --gradient-premium: linear-gradient(#66a9f7, #66a9f7);
+    --gradient-dark: linear-gradient(#1c2530, #1c2530);
+    --ifm-sidebar-selected-item-background-color: rgba(0, 112, 242, 0.2);
 }
 
 /* LinkedIn icon styling */
@@ -169,16 +174,16 @@ pre {
 ui5-button::part(button) {
     font-weight: bold;
     font-family: '72';
-    border-radius: 24px;
+    border-radius: 0.5rem;
 }
 
 ui5-button {
-    border-radius: 24px !important;
+    border-radius: 0.5rem !important;
 }
 
 ui5-button::part(button),
 ui5-button::shadow button {
-    border-radius: 24px !important;
+    border-radius: 0.5rem !important;
 }
 
 /* Suppress mouse-click focus rings on all native buttons; keep keyboard focus visible */
@@ -466,7 +471,7 @@ a.menu__link--sublist-caret {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    border-radius: 24px;
+    border-radius: 0.75rem;
     display: block;
     z-index: 0;
     pointer-events: none;
@@ -636,18 +641,18 @@ a.menu__link--sublist-caret {
     margin-bottom: 0.5rem;
 }
 
-/* Default dark background to prevent FOUC */
+/* Default light background to prevent FOUC (default mode is now 'light') */
 html,
 body,
 #__docusaurus {
     min-height: 100%;
-    background-color: #1b1b1d;
+    background-color: #f5f6f7;
 }
 
-html[data-theme='light'],
-html[data-theme='light'] body,
-html[data-theme='light'] #__docusaurus {
-    background-color: #ffffff;
+html[data-theme='dark'],
+html[data-theme='dark'] body,
+html[data-theme='dark'] #__docusaurus {
+    background-color: #1b1b1d;
 }
 
 .main-wrapper {
@@ -735,27 +740,27 @@ table thead {
     font-size: 15px;
 }
 
-/* Light mode overrides */
+/* Light mode overrides (SAP Horizon — primary mode) */
 [data-theme='light'] {
-    --ifm-font-color-base: #1d2d3e;
-    --ifm-link-color: #0070f2;
-    --navcard-text-default: #4a5d6f;
-    --navcard-text-hover: #0065b3;
+    --ifm-font-color-base: #131e29;
+    --ifm-link-color: #0064d9;
+    --navcard-text-default: #556b82;
+    --navcard-text-hover: #0070f2;
     --ifm-color-primary: #0070f2;
-    --ifm-color-primary-dark: #122664;
-    --ifm-color-primary-darker: #002a86;
-    --ifm-color-primary-darkest: #00144a;
-    --ifm-color-primary-light: #4d6ab2;
-    --ifm-color-primary-lighter: #8ea6d8;
-    --ifm-color-primary-lightest: #e8f0ff;
+    --ifm-color-primary-dark: #0064d9;
+    --ifm-color-primary-darker: #0058cf;
+    --ifm-color-primary-darkest: #00409f;
+    --ifm-color-primary-light: #3d8ff5;
+    --ifm-color-primary-lighter: #66a9f7;
+    --ifm-color-primary-lightest: #e1f4ff;
     --ifm-background-color: #ffffff;
-    --ifm-sidebar-selected-item-background-color: #e3f2fd;
-    --ifm-navbar-link-hover-color: #556b82;
-    --ifm-breadcrumb-color-active: #0057d2;
-    --ifm-menu-color-active: #0057d2;
+    --ifm-sidebar-selected-item-background-color: #e1f4ff;
+    --ifm-navbar-link-hover-color: #0070f2;
+    --ifm-breadcrumb-color-active: #0070f2;
+    --ifm-menu-color-active: #0070f2;
     --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.1);
     --ifm-footer-link-color: #556b82;
-    --ifm-footer-link-hover-color: #6b84a0;
+    --ifm-footer-link-hover-color: #0070f2;
 }
 
 /* Dark mode - explicit overrides (redundant with :root but kept for clarity) */
@@ -1060,40 +1065,37 @@ html[data-theme='light'] .navbar-item-github {
     background-repeat: no-repeat;
 }
 
-/* Default dark mode styling for layout (before JS sets data-theme) */
+/* Default (light) layout styling — SAP Horizon (before JS sets data-theme) */
 .main-wrapper {
-    background: linear-gradient(to bottom, #1e2030 0%, #070810 30%, #070810 70%, #1e2030 100%);
+    background: #f5f6f7;
     min-height: 100vh;
 }
 
 .navbar {
-    background: #0e0f19;
-    border-bottom: 2px solid #1a1a2e;
-    backdrop-filter: blur(10px);
+    background: #ffffff;
+    border-bottom: 1px solid #d9d9d9;
+    box-shadow: 0 0.125rem 0.125rem 0 rgba(34, 53, 72, 0.05);
+    backdrop-filter: none;
 }
 
 .footer {
-    background-color: #0e0f19;
+    background-color: #f5f6f7;
+    border-top: 1px solid #d9d9d9;
 }
 
-/* Light mode overrides for layout */
-html[data-theme='light'] .main-wrapper {
-    background: linear-gradient(to bottom, #e8f2f7 0%, #ffffff 30%, #ffffff 70%, #e8f2f7 100%);
+.menu {
+    background: transparent;
+}
+
+/* Dark mode overrides for layout */
+html[data-theme='dark'] .main-wrapper {
+    background: linear-gradient(to bottom, #1e2030 0%, #070810 30%, #070810 70%, #1e2030 100%);
     min-height: 100vh;
 }
 
-html[data-theme='light'] .navbar {
-    background: #ffffff;
-    border-bottom: 2px solid #d0d2d4;
-    backdrop-filter: blur(10px);
-}
-
-html[data-theme='light'] .footer {
-    background-color: #ffffff;
-}
-
-html[data-theme='light'] .menu {
-    background: transparent;
+html[data-theme='dark'] .footer {
+    background-color: #0e0f19;
+    border-top: 1px solid #1a1a2e;
 }
 
 .navbar__item {
@@ -1212,7 +1214,7 @@ body[data-sidebar-id='refarchSidebar'] [class^='sidebar_'] {
         min-height: 424px;
         position: relative;
         overflow: hidden;
-        border-radius: 24px;
+        border-radius: 0.75rem;
         background: none;
     }
 
@@ -1220,7 +1222,7 @@ body[data-sidebar-id='refarchSidebar'] [class^='sidebar_'] {
         width: 100%;
         height: 100%;
         object-fit: cover;
-        border-radius: 24px;
+        border-radius: 0.75rem;
         display: block;
         z-index: 0;
         pointer-events: none;
@@ -1243,7 +1245,7 @@ body[data-sidebar-id='refarchSidebar'] [class^='sidebar_'] {
         z-index: 1;
         pointer-events: auto;
         background-color: transparent;
-        border-radius: 24px;
+        border-radius: 0.75rem;
     }
 
     .welcome {
@@ -1635,7 +1637,6 @@ html[data-theme='dark'] .menu__list-item-collapsible--active > .menu__link.menu_
 html[data-theme='dark'] .theme-doc-sidebar-menu .menu__link:hover,
 html[data-theme='dark'] nav[class*="domainSidebar"] .menu__link:hover {
     transform: translateX(4px);
-    text-shadow: 0 0 8px rgba(0, 112, 242, 0.6);
 }
 
 /* Disable slide animation and color change on mobile - light theme only */
@@ -1673,30 +1674,28 @@ html[data-theme='dark'] .theme-doc-markdown {
     box-shadow: none;
 }
 
-/* UI5 Primary Button (Emphasized) - matching landing page primary button */
+/* UI5 Primary Button (Emphasized) — flat SAP Horizon */
 [ui5-button][design="Emphasized"] {
     background: #0070f2 !important;
-    border: 2px solid #0070f2 !important;
-    border-radius: 24px !important;
+    border: 1px solid #0070f2 !important;
+    border-radius: 0.5rem !important;
     color: white !important;
-    box-shadow: 0 4px 15px rgba(0, 112, 242, 0.3) !important;
-    transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) !important;
+    box-shadow: none !important;
+    transition: background 0.2s ease, border-color 0.2s ease !important;
 }
 
 [ui5-button][design="Emphasized"]:hover {
-    transform: scale(1.05) translateY(-2px);
-    box-shadow: 0 8px 25px rgba(0, 112, 242, 0.4) !important;
-    background: var(--gradient-primary) !important;
-    border: 2px solid #0070f2 !important;
+    background: #0064d9 !important;
+    border: 1px solid #0064d9 !important;
 }
 
 /* UI5 Secondary Button (Default) - matching landing page secondary button */
 [ui5-button]:not([design="Emphasized"]):not([design="Negative"]):not([design="Positive"]):not([design="Attention"]):not([design="Transparent"]) {
     background: transparent !important;
     color: var(--ifm-color-primary) !important;
-    border: 2px solid var(--ifm-color-primary) !important;
-    border-radius: 24px !important;
-    transition: all 0.3s ease !important;
+    border: 1px solid var(--ifm-color-primary) !important;
+    border-radius: 0.5rem !important;
+    transition: all 0.2s ease !important;
 }
 
 [ui5-button]:not([design="Emphasized"]):not([design="Negative"]):not([design="Positive"]):not([design="Attention"]):not([design="Transparent"]):hover {
@@ -1758,21 +1757,9 @@ footer a b:hover {
    Home Page Continuous Gradient Background
    ========================================================================= */
 
-/* Light mode - continuous gradient from hero to footer */
+/* Light mode - flat Horizon page background from hero to footer */
 html[data-theme='light'] .homepage-main {
-    background: linear-gradient(
-        to bottom,
-        #e8f2f7 0%,
-        #eef5f9 8%,
-        #f3f8fb 15%,
-        #f8fbfd 25%,
-        #ffffff 40%,
-        #ffffff 60%,
-        #f8fbfd 75%,
-        #f3f8fb 85%,
-        #eef5f9 92%,
-        #e8f2f7 100%
-    );
+    background: #f5f6f7;
 }
 
 /* Dark mode - continuous gradient from hero to footer */

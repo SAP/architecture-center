@@ -36,11 +36,11 @@
 .filterToggleButton:hover {
     background: var(--gradient-premium);
     transform: scale(1.05);
-    box-shadow: 0 4px 15px rgba(0, 112, 242, 0.3);
+    box-shadow: 0 0 0 0.0625rem rgba(34, 53, 72, 0.12), 0 0.625rem 1.875rem 0 rgba(34, 53, 72, 0.22);
 }
 
 .filterToggleButton.active {
-    background: var(--gradient-dark);
+    background: #0064d9;
     color: white;
 }
 
@@ -387,11 +387,11 @@
 
 [data-theme='dark'] .filterToggleButton:hover {
     background: var(--gradient-premium);
-    box-shadow: 0 4px 15px rgba(0, 112, 242, 0.5);
+    box-shadow: 0 0 0.125rem 0 rgba(0, 0, 0, 0.4), 0 0.125rem 0.5rem 0 rgba(0, 0, 0, 0.4);
 }
 
 [data-theme='dark'] .filterToggleButton.active {
-    background: var(--gradient-dark);
+    background: #0070f2;
     color: white;
 }
 

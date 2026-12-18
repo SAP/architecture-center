@@ -7,23 +7,23 @@
     align-items: center;
     padding: 6px 8px;
     background-color: #ffffff;
+    border: 1px solid #d9d9d9;
     border-radius: 12px;
     box-shadow:
-        0 0 0 1px rgba(0, 0, 0, 0.04),
-        0 4px 16px rgba(0, 0, 0, 0.12),
-        0 8px 32px rgba(0, 0, 0, 0.08);
-    backdrop-filter: blur(20px);
+        0 0 0.125rem 0 rgba(34, 53, 72, 0.2),
+        0 0.125rem 0.25rem 0 rgba(34, 53, 72, 0.2);
+    backdrop-filter: none;
     transition: opacity 0.2s ease, transform 0.2s ease;
     gap: 2px;
 }
 
 /* Dark mode */
 [data-theme='dark'] .floatingToolbar {
-    background-color: #2d2d2d;
+    background-color: #1c2530;
+    border-color: #2b3640;
     box-shadow:
-        0 0 0 1px rgba(255, 255, 255, 0.06),
-        0 4px 16px rgba(0, 0, 0, 0.4),
-        0 8px 32px rgba(0, 0, 0, 0.3);
+        0 0 0.125rem 0 rgba(0, 0, 0, 0.4),
+        0 0.125rem 0.5rem 0 rgba(0, 0, 0, 0.4);
 }
 
 .row {

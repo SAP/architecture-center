@@ -60,7 +60,7 @@
        content can grow beyond it without hiding descriptions or links. */
     min-height: 19.375rem;
     min-width: 0;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+    box-shadow: var(--shadow-card);
     overflow: hidden;
     position: relative;
 }
@@ -68,7 +68,7 @@
 .card:hover,
 .card:focus-visible {
     transform: translateY(-8px);
-    box-shadow: 0 12px 40px rgba(0, 112, 242, 0.2);
+    box-shadow: var(--shadow-card-hover);
     border: 1px solid var(--ifm-color-primary);
     text-decoration: none;
 }
@@ -111,7 +111,7 @@
     justify-content: center;
     margin-bottom: 18px;
     flex-shrink: 0;
-    box-shadow: 0 4px 12px rgba(0, 112, 242, 0.2);
+    box-shadow: var(--shadow-card);
 }
 
 .cardIcon svg {
@@ -127,7 +127,7 @@
    gradient for the icon and the view link, matching the homepage domain cards. */
 .highlighted .cardIcon {
     background: var(--gradient-primary);
-    box-shadow: 0 4px 12px rgba(0, 112, 242, 0.3);
+    box-shadow: var(--shadow-card);
 }
 
 .highlighted .cardIcon svg {
@@ -267,7 +267,7 @@
 [data-theme='dark'] .card:hover,
 [data-theme='dark'] .card:focus-visible {
     border: 1px solid var(--ifm-color-primary-lighter);
-    box-shadow: 0 12px 40px rgba(0, 112, 242, 0.4);
+    box-shadow: var(--glass-shadow);
 }
 
 @media (prefers-reduced-motion: reduce) {

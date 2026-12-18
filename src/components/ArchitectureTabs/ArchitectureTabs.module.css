@@ -25,10 +25,10 @@
     backdrop-filter: var(--glass-blur);
     -webkit-backdrop-filter: var(--glass-blur);
     border: 1px solid var(--glass-border);
-    border-radius: 30px;
+    border-radius: var(--border-radius-md);
     padding: 6px;
     gap: 8px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+    box-shadow: var(--shadow-card);
     position: relative;
 }
 
@@ -38,8 +38,8 @@
     left: 6px;
     height: calc(100% - 12px);
     background: #0070f2;
-    border-radius: 24px;
-    box-shadow: 0 4px 12px rgba(0, 112, 242, 0.3);
+    border-radius: var(--border-radius-sm);
+    box-shadow: var(--shadow-card);
     transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1), width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
     pointer-events: none;
     z-index: 0;
@@ -49,7 +49,7 @@
     background: transparent;
     border: none;
     padding: 8px 28px;
-    border-radius: 24px;
+    border-radius: var(--border-radius-sm);
     font-size: 1rem;
     font-weight: 600;
     color: var(--ifm-color-content-secondary);
@@ -157,9 +157,9 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+    background: #f5f6f7;
     border-radius: var(--border-radius-md);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    box-shadow: var(--shadow-card);
     color: #6b7280;
     font-weight: 500;
     /* Note: Source images should be at least 800px × 600px for retina display quality */
@@ -186,7 +186,7 @@
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    box-shadow: 0 8px 16px rgba(0, 112, 242, 0.2);
+    box-shadow: var(--shadow-card);
 }
 
 .icon {
@@ -219,14 +219,13 @@
 }
 
 .newBadge {
-    background: linear-gradient(57.5deg, #465BE5 0%, #CD00BE 100%);
+    background: #5d36ff;
     color: white;
     font-size: 0.75rem;
     font-weight: 700;
     padding: 4px 12px;
-    border-radius: 20px;
+    border-radius: 1rem;
     text-transform: uppercase;
-    box-shadow: 0 2px 8px rgba(93, 54, 255, 0.4);
 }
 
 .subtitle {
@@ -298,17 +297,17 @@
     color: white;
     background: #0070f2;
     border: 2px solid #0070f2;
-    border-radius: 24px;
+    border-radius: var(--border-radius-sm);
     text-decoration: none;
     cursor: pointer;
     transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-    box-shadow: 0 4px 15px rgba(0, 112, 242, 0.3);
+    box-shadow: none;
     font-family: inherit;
 }
 
 .actionButton:hover {
     transform: scale(1.05) translateY(-2px);
-    box-shadow: 0 8px 25px rgba(0, 112, 242, 0.4);
+    box-shadow: var(--shadow-card-hover);
     text-decoration: none;
     color: white;
     background: var(--gradient-primary);
@@ -331,7 +330,7 @@
     color: var(--ifm-color-content-secondary);
     background: var(--ifm-color-emphasis-200);
     border: none;
-    border-radius: 28px;
+    border-radius: var(--border-radius-sm);
     cursor: not-allowed;
     opacity: 0.6;
     font-family: inherit;
@@ -384,8 +383,8 @@
 
 /* --- DARK MODE --- */
 [data-theme='dark'] .tabList {
-    background: rgba(30, 30, 30, 0.6);
-    border-color: rgba(255, 255, 255, 0.1);
+    background: var(--glass-bg);
+    border-color: var(--glass-border);
 }
 
 [data-theme='dark'] .tabButton:hover:not(.activeTab) {
@@ -394,12 +393,12 @@
 }
 
 [data-theme='dark'] .tabPanel {
-    background: rgba(30, 30, 30, 0.6);
-    border-color: rgba(255, 255, 255, 0.1);
+    background: var(--glass-bg);
+    border-color: var(--glass-border);
 }
 
 [data-theme='dark'] .imagePlaceholder {
-    background: linear-gradient(135deg, #1a2332 0%, #2d3748 100%);
+    background: #1c2530;
     color: #9ca3af;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
 }
@@ -483,7 +482,7 @@
         flex-direction: column;
         width: 100%;
         max-width: 320px;
-        border-radius: 16px;
+        border-radius: var(--border-radius-md);
         padding: 4px;
         gap: 4px;
     }
@@ -498,7 +497,7 @@
         font-size: 0.9rem;
         height: auto;
         min-height: 40px;
-        border-radius: 12px;
+        border-radius: var(--border-radius-sm);
         white-space: nowrap;
         text-align: center;
         display: flex;
@@ -509,7 +508,7 @@
     .activeTab {
         background: var(--gradient-primary);
         color: white;
-        box-shadow: 0 4px 12px rgba(0, 112, 242, 0.3);
+        box-shadow: var(--shadow-card);
     }
 
     .tabPanel {

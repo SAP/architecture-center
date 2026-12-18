@@ -103,17 +103,17 @@
     /* Blur strength knob — change here, or override --blob-blur per blob. */
     --blob-blur: 120px;
     filter: blur(var(--blob-blur));
-    opacity: var(--blob-opacity, 0.32);
+    opacity: var(--blob-opacity, 0.08);
     will-change: transform;
     transform: translate(var(--push-x, 0px), var(--push-y, 0px));
     transition: transform 0.45s cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 
-/* Blob colours sampled from the site gradient --gradient-primary
-   (linear-gradient(57.5deg, #465BE5 0%, #CD00BE 100%)):
-   start (0%), interpolated middle (50%), and end (100%). */
+/* Blob colours in the light Horizon blue family (#0070f2 / #66a9f7 / #89d1ff),
+   kept at low opacity so the homepage reads clean/light like Discovery Center.
+   These are the SSR fallback; JS samples the same blue family at runtime. */
 .blob:nth-child(1) {
-    --blob-color: #465be5;
+    --blob-color: #0070f2;
     top: -5%;
     left: -5%;
     animation-name: driftA;
@@ -121,7 +121,7 @@
 }
 
 .blob:nth-child(2) {
-    --blob-color: #8a2ed2;
+    --blob-color: #66a9f7;
     top: 15%;
     left: 55%;
     animation-name: driftB;
@@ -130,7 +130,7 @@
 }
 
 .blob:nth-child(3) {
-    --blob-color: #cd00be;
+    --blob-color: #89d1ff;
     top: 60%;
     left: 20%;
     animation-name: driftC;
@@ -245,31 +245,20 @@
     font-weight: 900;
     line-height: 1.1;
     letter-spacing: -0.02em;
-    background: var(--gradient-premium);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
+    color: #131e29;
     margin: 0;
 }
 
-/* Dark drop-shadow only in dark mode (lifts the title off bright blobs);
-   omitted in light mode where it would look like a dark smudge. */
+/* Dark drop-shadow only in dark mode (lifts the title off faint blobs);
+   omitted in light mode where the title is dark text on a light page. */
 [data-theme='dark'] .heroTitle {
+    color: #eaecee;
     filter: drop-shadow(0 2px 12px rgba(4, 2, 18, 0.6));
-}
-
-/* Light mode: a soft white halo instead, so the title stays legible when a
-   colored blob drifts behind it (invisible over the plain light background). */
-[data-theme='light'] .heroTitle {
-    filter: drop-shadow(0 0 9px rgba(255, 255, 255, 0.9));
 }
 
 .cursor {
     display: inline-block;
-    background: var(--gradient-premium);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
+    color: #0070f2;
     font-weight: 400;
     margin-left: 1px;
     line-height: 1;
@@ -283,12 +272,6 @@
     color: var(--ifm-color-content-secondary);
     margin: 0;
     max-width: 800px;
-}
-
-/* Light mode: gentle white halo so the subtitle stays legible when a colored
-   blob drifts behind it (dark mode relies on the shared scrim instead). */
-[data-theme='light'] .heroSubtitle {
-    filter: drop-shadow(0 0 7px rgba(255, 255, 255, 0.85));
 }
 
 .heroActions {
@@ -305,19 +288,19 @@
     background: #0070f2;
     color: white;
     border: 2px solid #0070f2;
-    border-radius: 24px;
+    border-radius: 0.5rem;
     font-size: 1rem;
     font-weight: 600;
     line-height: 1.5;
     text-decoration: none;
     transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-    box-shadow: 0 4px 15px rgba(0, 112, 242, 0.3);
+    box-shadow: 0 0 0.125rem 0 rgba(34, 53, 72, 0.2), 0 0.125rem 0.25rem 0 rgba(34, 53, 72, 0.2);
     text-align: center;
 }
 
 .primaryButton:hover {
     transform: scale(1.05) translateY(-2px);
-    box-shadow: 0 8px 25px rgba(0, 112, 242, 0.4);
+    box-shadow: 0 0 0 0.0625rem rgba(34, 53, 72, 0.12), 0 0.625rem 1.875rem 0 rgba(34, 53, 72, 0.22);
     color: white;
     text-decoration: none;
     background: var(--gradient-primary);
@@ -330,7 +313,7 @@
     background: transparent;
     color: var(--ifm-color-primary);
     border: 2px solid var(--ifm-color-primary);
-    border-radius: 24px;
+    border-radius: 0.5rem;
     font-size: 1rem;
     font-weight: 600;
     text-decoration: none;

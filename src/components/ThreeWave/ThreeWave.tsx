@@ -39,12 +39,12 @@ export default function ThreeWave(): React.JSX.Element {
             camera.position.set(0, 18, 50);
             camera.lookAt(0, -1, 0);
 
-            /* ── Brand gradient palette ───────────────────── */
-            const C_A = new THREE.Color('#465BE5'); // indigo-blue  → wave peaks (top)
-            const C_B = new THREE.Color('#8B2FD4'); // violet midpoint
-            const C_C = new THREE.Color('#CD00BE'); // magenta      → wave troughs (bottom)
+            /* ── Horizon blue palette ─────────────────────── */
+            const C_A = new THREE.Color('#89d1ff'); // light Horizon blue → wave peaks (top)
+            const C_B = new THREE.Color('#66a9f7'); // mid Horizon blue
+            const C_C = new THREE.Color('#0070f2'); // Horizon brand blue → wave troughs (bottom)
 
-            // h in [0,1]: 0 = bottom (magenta) → 1 = top (blue), through violet
+            // h in [0,1]: 0 = bottom (brand blue) → 1 = top (light blue), through mid blue
             const heightColor = (out: import('three').Color, h: number) => {
                 if (h < 0.5) out.lerpColors(C_C, C_B, h * 2);
                 else         out.lerpColors(C_B, C_A, (h - 0.5) * 2);
@@ -53,15 +53,19 @@ export default function ThreeWave(): React.JSX.Element {
 
             /* ── Core spheres ─────────────────────────────── */
             const coreGeom = new THREE.SphereGeometry(0.17, 10, 7);
-            const coreMat  = new THREE.MeshBasicMaterial();
+            const coreMat  = new THREE.MeshBasicMaterial({
+                transparent: true,
+                opacity: 0.1,
+                depthWrite: false,
+            });
             const coreMesh = new THREE.InstancedMesh(coreGeom, coreMat, COUNT);
             scene.add(coreMesh);
 
-            /* ── Halo spheres (additive glow) ─────────────── */
+            /* ── Halo spheres (soft tint) ─────────────────── */
             const haloGeom = new THREE.SphereGeometry(0.50, 8, 6);
             const haloMat  = new THREE.MeshBasicMaterial({
                 transparent: true,
-                opacity: 0.07,
+                opacity: 0.04,
                 blending: THREE.AdditiveBlending,
                 depthWrite: false,
             });
@@ -115,7 +119,7 @@ export default function ThreeWave(): React.JSX.Element {
                         coreMesh.setMatrixAt(idx, dummy.matrix);
                         haloMesh.setMatrixAt(idx, dummy.matrix);
 
-                        // Color by height: blue at peaks, magenta at troughs
+                        // Color by height: light blue at peaks, brand blue at troughs
                         const h = Math.min(Math.max((y + WAVE) / (2 * WAVE), 0), 1);
                         heightColor(tmpColor, h);
                         if (jit[idx] !== 0) tmpColor.offsetHSL(0, 0, jit[idx]);

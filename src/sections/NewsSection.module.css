@@ -61,7 +61,7 @@
 
 .newsCard:hover {
     transform: translateY(-8px);
-    box-shadow: 0 12px 40px rgba(0, 112, 242, 0.2);
+    box-shadow: 0 0 0 0.0625rem rgba(34, 53, 72, 0.12), 0 0.625rem 1.875rem 0 rgba(34, 53, 72, 0.22);
     border: 1px solid var(--ifm-color-primary);
     text-decoration: none;
 }
@@ -89,7 +89,7 @@
 /* Dark mode hover */
 [data-theme='dark'] .newsCard:hover {
     border: 1px solid var(--ifm-color-primary-lighter);
-    box-shadow: 0 12px 40px rgba(0, 112, 242, 0.4);
+    box-shadow: 0 0 0.125rem 0 rgba(0, 0, 0, 0.4), 0 0.125rem 0.5rem 0 rgba(0, 0, 0, 0.4);
 }
 
 .newsImage {
@@ -224,18 +224,18 @@
     background: #0070f2;
     color: white;
     border: 2px solid #0070f2;
-    border-radius: 24px;
+    border-radius: 0.5rem;
     font-size: 1rem;
     font-weight: 600;
     text-decoration: none;
     transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-    box-shadow: 0 4px 15px rgba(0, 112, 242, 0.3);
+    box-shadow: 0 0 0.125rem 0 rgba(34, 53, 72, 0.2), 0 0.125rem 0.25rem 0 rgba(34, 53, 72, 0.2);
     text-align: center;
 }
 
 .viewAllButton:hover {
     transform: scale(1.05) translateY(-2px);
-    box-shadow: 0 8px 25px rgba(0, 112, 242, 0.4);
+    box-shadow: 0 0 0 0.0625rem rgba(34, 53, 72, 0.12), 0 0.625rem 1.875rem 0 rgba(34, 53, 72, 0.22);
     color: white;
     text-decoration: none;
     background: var(--gradient-primary);

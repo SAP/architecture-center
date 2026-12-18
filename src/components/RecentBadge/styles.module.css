@@ -7,7 +7,7 @@
     font-size: 1rem;
     font-weight: 700;
     font-style: normal;
-    color: #cd00be;
+    color: #0070f2;
 }
 
 @supports ((-webkit-background-clip: text) or (background-clip: text)) {
