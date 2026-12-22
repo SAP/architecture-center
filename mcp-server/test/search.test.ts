@@ -213,7 +213,7 @@ describe("MCP tools (through a real MCP client)", () => {
 
         assert.deepEqual(
             tools.map(tool => tool.name).sort(),
-            ["get_architecture", "list_tags", "search_architectures"]
+            ["get_architecture", "get_related_architectures", "list_tags", "search_architectures"]
         );
         for (const tool of tools) {
             assert.equal(tool.annotations?.readOnlyHint, true, tool.name);
@@ -662,5 +662,145 @@ describe("MCP tools (through a real MCP client)", () => {
 
         assert.equal(response.isError, true);
         assert.match(textOf(response), /not found/i);
+    });
+
+    // --- get_related_architectures tests ---
+
+    it("exposes get_related_architectures as a read-only tool", async () => {
+        const { tools } = await client.listTools();
+
+        assert.deepEqual(
+            tools.map(tool => tool.name).sort(),
+            ["get_architecture", "get_related_architectures", "list_tags", "search_architectures"]
+        );
+        const related = tools.find(tool => tool.name === "get_related_architectures");
+        assert.equal(related?.annotations?.readOnlyHint, true);
+    });
+
+    it("get_related_architectures returns related documents excluding the input document", async () => {
+        const body = JSON.parse(textOf(await client.callTool({
+            name: "get_related_architectures",
+            arguments: { id: DOC.hyperscalerBdc }
+        })));
+
+        assert.ok(body.results.length > 0);
+        assert.ok(!body.results.some((r: { id: string }) => r.id === DOC.hyperscalerBdc));
+        assert.equal(body.sourceId, DOC.hyperscalerBdc);
+    });
+
+    it("get_related_architectures explains relatedness with shared tags and keywords", async () => {
+        const body = JSON.parse(textOf(await client.callTool({
+            name: "get_related_architectures",
+            arguments: { id: DOC.hyperscalerBdc }
+        })));
+
+        const result = body.results[0];
+        assert.ok(Array.isArray(result.sharedTags));
+        assert.ok(Array.isArray(result.sharedKeywords));
+        assert.ok(typeof result.relatednessScore === "number");
+        assert.ok(result.signals);
+        assert.ok(typeof result.signals.tagScore === "number");
+        assert.ok(typeof result.signals.keywordScore === "number");
+        assert.ok(typeof result.signals.descriptionSimilarity === "number");
+    });
+
+    it("get_related_architectures returns results sorted by relatedness score descending", async () => {
+        const body = JSON.parse(textOf(await client.callTool({
+            name: "get_related_architectures",
+            arguments: { id: DOC.hyperscalerBdc, limit: 10 }
+        })));
+
+        for (let i = 1; i < body.results.length; i++) {
+            assert.ok(
+                body.results[i - 1].relatednessScore >= body.results[i].relatednessScore,
+                `result ${i} should not have higher score than ${i - 1}`
+            );
+        }
+    });
+
+    it("get_related_architectures excludes archived documents by default", async () => {
+        const body = JSON.parse(textOf(await client.callTool({
+            name: "get_related_architectures",
+            arguments: { id: DOC.hyperscalerBdc }
+        })));
+
+        for (const result of body.results) {
+            assert.equal(result.archived, false);
+        }
+    });
+
+    it("get_related_architectures includes archived documents when requested", async () => {
+        const withoutArchived = JSON.parse(textOf(await client.callTool({
+            name: "get_related_architectures",
+            arguments: { id: DOC.hyperscalerBdc }
+        })));
+
+        const withArchived = JSON.parse(textOf(await client.callTool({
+            name: "get_related_architectures",
+            arguments: { id: DOC.hyperscalerBdc, includeArchived: true }
+        })));
+
+        assert.ok(withArchived.totalRelated >= withoutArchived.totalRelated);
+    });
+
+    it("get_related_architectures respects the limit parameter", async () => {
+        const body = JSON.parse(textOf(await client.callTool({
+            name: "get_related_architectures",
+            arguments: { id: DOC.hyperscalerBdc, limit: 3 }
+        })));
+
+        assert.ok(body.results.length <= 3);
+        assert.equal(body.returned, body.results.length);
+    });
+
+    it("get_related_architectures returns an error for unknown document id", async () => {
+        const response = await client.callTool({
+            name: "get_related_architectures",
+            arguments: { id: "does-not-exist" }
+        });
+
+        assert.equal(response.isError, true);
+        assert.match(textOf(response), /not found/i);
+    });
+
+    it("get_related_architectures includes URLs and hides internal identifiers", async () => {
+        const body = JSON.parse(textOf(await client.callTool({
+            name: "get_related_architectures",
+            arguments: { id: DOC.hyperscalerBdc }
+        })));
+
+        for (const result of body.results) {
+            assert.match(result.url, /^https:\/\/architecture\.learning\.sap\.com\/docs\/ref-arch\//);
+            for (const internal of ["architectureId", "slug", "filePath"]) {
+                assert.equal(result[internal], undefined);
+            }
+        }
+    });
+
+    it("get_related_architectures adds kind and partOf for sub-pages", async () => {
+        const body = JSON.parse(textOf(await client.callTool({
+            name: "get_related_architectures",
+            arguments: { id: DOC.hyperscalerBdc, limit: 20 }
+        })));
+
+        for (const result of body.results) {
+            assert.ok(["architecture", "page"].includes(result.kind));
+            if (result.kind === "page") {
+                assert.ok(result.partOf?.id && result.partOf?.title);
+            }
+        }
+    });
+
+    it("get_related_architectures reports archivedExcluded count when archives are hidden", async () => {
+        const body = JSON.parse(textOf(await client.callTool({
+            name: "get_related_architectures",
+            arguments: { id: DOC.hyperscalerBdc }
+        })));
+
+        // If there are archived documents, they should be counted
+        if (body.archivedExcluded !== undefined) {
+            assert.ok(body.archivedExcluded >= 0);
+            assert.match(body.archivedNote, /includeArchived/);
+        }
     });
 });

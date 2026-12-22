@@ -51,6 +51,18 @@ export interface IndexedDocument {
     plainText: string;
 }
 
+export interface RelatedResult {
+    document: ArchitectureDocument;
+    relatednessScore: number;
+    sharedTags: string[];
+    sharedKeywords: string[];
+    signals: {
+        tagScore: number;
+        keywordScore: number;
+        descriptionSimilarity: number;
+    };
+}
+
 /**
  * Light suffix stripping so related word forms meet on one stem:
  * "integrate", "integrated", "integrating", "integration" -> "integrat";
@@ -302,5 +314,124 @@ export function search(
 
     return results.sort((a, b) =>
         b.score - a.score || a.document.title.localeCompare(b.document.title)
+    );
+}
+
+/**
+ * Find documents related to a source document, ranked by relatedness.
+ *
+ * Relatedness signals:
+ *   1. Shared tags (weighted by specificity via IDF - rare tags count more)
+ *   2. Shared keywords (stemmed, weighted by IDF)
+ *   3. Description/title similarity (Jaccard on tokens)
+ */
+export function findRelatedDocuments(
+    sourceDocument: ArchitectureDocument,
+    allDocuments: ArchitectureDocument[]
+): RelatedResult[] {
+    const TAG_WEIGHT = 3.0;
+    const KEYWORD_WEIGHT = 2.0;
+    const SIMILARITY_WEIGHT = 1.5;
+
+    const totalDocs = allDocuments.length;
+
+    // Compute tag document frequencies for IDF
+    const tagDocCounts = new Map<string, number>();
+    for (const doc of allDocuments) {
+        const unique = new Set((doc.tags ?? []).map(tag => String(tag).toLowerCase()));
+        for (const tag of unique) {
+            tagDocCounts.set(tag, (tagDocCounts.get(tag) ?? 0) + 1);
+        }
+    }
+
+    // Compute keyword document frequencies for IDF (using stemmed keywords)
+    const keywordDocCounts = new Map<string, number>();
+    for (const doc of allDocuments) {
+        const unique = new Set((doc.keywords ?? []).flatMap(kw => tokenize(kw)));
+        for (const kw of unique) {
+            keywordDocCounts.set(kw, (keywordDocCounts.get(kw) ?? 0) + 1);
+        }
+    }
+
+    // IDF function: log(N / docCount), higher for rare terms
+    const idf = (docCount: number) =>
+        Math.log((totalDocs + 1) / (docCount + 1));
+
+    // Source document's tags and keywords (normalized)
+    const sourceTags = new Set((sourceDocument.tags ?? []).map(tag => String(tag).toLowerCase()));
+    const sourceKeywords = new Set((sourceDocument.keywords ?? []).flatMap(kw => tokenize(kw)));
+
+    // Source title+description tokens for similarity
+    const sourceTextTokens = new Set(tokenize(
+        `${sourceDocument.title} ${sourceDocument.description ?? ""}`
+    ));
+
+    const results: RelatedResult[] = [];
+
+    for (const doc of allDocuments) {
+        // Skip the source document itself
+        if (doc.id === sourceDocument.id) {
+            continue;
+        }
+
+        // Signal 1: Shared tags with IDF weighting
+        const docTags = new Set((doc.tags ?? []).map(tag => String(tag).toLowerCase()));
+        const sharedTags: string[] = [];
+        let tagScore = 0;
+        for (const tag of docTags) {
+            if (sourceTags.has(tag)) {
+                sharedTags.push(tag);
+                tagScore += idf(tagDocCounts.get(tag) ?? 0);
+            }
+        }
+
+        // Signal 2: Shared keywords with IDF weighting
+        const docKeywords = new Set((doc.keywords ?? []).flatMap(kw => tokenize(kw)));
+        const sharedKeywords: string[] = [];
+        let keywordScore = 0;
+        for (const kw of docKeywords) {
+            if (sourceKeywords.has(kw)) {
+                sharedKeywords.push(kw);
+                keywordScore += idf(keywordDocCounts.get(kw) ?? 0);
+            }
+        }
+
+        // Signal 3: Title+description Jaccard similarity
+        const docTextTokens = new Set(tokenize(`${doc.title} ${doc.description ?? ""}`));
+        const intersection = [...sourceTextTokens].filter(t => docTextTokens.has(t)).length;
+        const union = new Set([...sourceTextTokens, ...docTextTokens]).size;
+        const descriptionSimilarity = union > 0 ? intersection / union : 0;
+
+        // Compute final score
+        const relatednessScore =
+            (tagScore * TAG_WEIGHT) +
+            (keywordScore * KEYWORD_WEIGHT) +
+            (descriptionSimilarity * SIMILARITY_WEIGHT);
+
+        // Only include documents with some relatedness
+        if (relatednessScore > 0) {
+            // Sort shared tags by specificity (rarest first)
+            sharedTags.sort((a, b) =>
+                (tagDocCounts.get(a) ?? 0) - (tagDocCounts.get(b) ?? 0)
+            );
+
+            results.push({
+                document: doc,
+                relatednessScore: Math.round(relatednessScore * 100) / 100,
+                sharedTags,
+                sharedKeywords,
+                signals: {
+                    tagScore: Math.round(tagScore * 100) / 100,
+                    keywordScore: Math.round(keywordScore * 100) / 100,
+                    descriptionSimilarity: Math.round(descriptionSimilarity * 100) / 100
+                }
+            });
+        }
+    }
+
+    // Sort by relatedness score descending, then by title for stability
+    return results.sort((a, b) =>
+        b.relatednessScore - a.relatednessScore ||
+        a.document.title.localeCompare(b.document.title)
     );
 }
