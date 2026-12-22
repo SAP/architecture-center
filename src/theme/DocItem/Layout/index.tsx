@@ -72,8 +72,13 @@ export default function DocItemLayout({children}: Props): ReactNode {
           <DocItemPaginator />
         </div>
       </div>
-      {/* {docTOC.desktop && <div className="col col--3">{docTOC.desktop}</div>} */}
-      {docTOC.desktop ? <div className="col col--3">{docTOC.desktop}</div> : <div className="col col--3" />}
+      {/*
+        Reserve the TOC column only when the page keeps its table of contents.
+        - hide_table_of_contents: true  -> render nothing, content reclaims full width
+        - hide_table_of_contents: false -> render the col--3: the desktop TOC when
+          there are headings, otherwise an empty placeholder that keeps the gutter.
+      */}
+      {!docTOC.hidden && <div className="col col--3">{docTOC.desktop}</div>}
     </div>
   );
 }

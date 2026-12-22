@@ -359,6 +359,82 @@ export function cloneNodeTree(state: EditorState, key: string, parentKey: string
   return newKey;
 }
 
+// Delta-sync INSERT_NODE entries for a node and everything under it, parent first,
+// in the same shape the editor logs for a newly inserted table row or cell.
+export interface NodeInsertEntry {
+  nodeKey: string;
+  parentKey: string;
+  index: number;
+  node: Record<string, unknown>;
+}
+
+// Builds the node payload for an INSERT_NODE operation: drops the `parent`
+// back-reference and snapshots the `children` array. The snapshot matters
+// because operations are buffered and flushed on a debounce, so without a copy
+// a later in-place edit (e.g. another table op within the flush window) would
+// retroactively mutate an already-queued operation and desync peers.
+export function toInsertPayload(node: EditorNode): Record<string, unknown> {
+  const payload: Record<string, unknown> = { ...node };
+  delete payload.parent;
+  if (isElementNode(node)) {
+    payload.children = [...node.children];
+    // colWidths is a mutable array on table nodes; copy it for the same reason
+    // as children, so a later in-place edit cannot rewrite an already-queued op.
+    const colWidths = (node as { colWidths?: number[] }).colWidths;
+    if (Array.isArray(colWidths)) {
+      payload.colWidths = [...colWidths];
+    }
+  }
+  if (isTextNode(node)) {
+    // format is a mutable object; copy it (matching cloneNode) so the snapshot
+    // is self-contained and not aliased to the live node.
+    payload.format = { ...node.format };
+  }
+  return payload;
+}
+
+export function getSubtreeInsertEntries(
+  state: EditorState,
+  key: string,
+  parentKey: string,
+  index: number
+): NodeInsertEntry[] {
+  const node = getNode(state, key);
+  if (!node) return [];
+
+  const entries: NodeInsertEntry[] = [{ nodeKey: key, parentKey, index, node: toInsertPayload(node) }];
+  if (isElementNode(node)) {
+    node.children.forEach((childKey, childIndex) => {
+      entries.push(...getSubtreeInsertEntries(state, childKey, key, childIndex));
+    });
+  }
+  return entries;
+}
+
+export interface NodeMoveEntry {
+  nodeKey: string;
+  newParentKey: string;
+  newIndex: number;
+}
+
+// Moves the child at `fromIndex` to `toIndex` within `children`, mutating the
+// array in place, and returns the MOVE_NODE entry to log: the moved key and its
+// actual index afterwards (which matches the block-move convention of logging
+// the final, post-removal position). Returns null when there is nothing at
+// `fromIndex` — e.g. a ragged table row shorter than the column being moved —
+// so callers neither reorder the array nor log a phantom move with no node key.
+export function moveChild(
+  children: string[],
+  fromIndex: number,
+  toIndex: number,
+  newParentKey: string
+): NodeMoveEntry | null {
+  const [removed] = children.splice(fromIndex, 1);
+  if (removed === undefined) return null;
+  children.splice(toIndex, 0, removed);
+  return { nodeKey: removed, newParentKey, newIndex: children.indexOf(removed) };
+}
+
 // State mutation helpers (return new state)
 export function insertNode(
   state: EditorState,
@@ -476,7 +552,14 @@ function cleanCorruptedText(text: string): string {
     return text;
   }
 
-  cleaned = cleaned.trim();
+  // Removing an artifact can leave stray whitespace where it was cut out, but the
+  // original leading/trailing spaces are content: a sentence split across formatted
+  // text nodes relies on them ("Use the " + "SAP BTP" + " cockpit"). Trim only the
+  // interior residue, then restore the edge whitespace the original text had.
+  const leadingSpace = text.match(/^\s*/)?.[0] ?? '';
+  const trailingSpace = text.match(/\s*$/)?.[0] ?? '';
+  const core = cleaned.trim();
+  cleaned = leadingSpace + core + trailingSpace;
   console.warn('[EditorState] Cleaned corrupted text:', { original: text, cleaned });
   return cleaned;
 }
@@ -533,4 +616,39 @@ export function deserializeState(json: string): EditorState | null {
     console.error('[EditorState] Failed to deserialize:', e);
     return null;
   }
+}
+
+// Saved column widths are stored by column position (TableNode.colWidths), so
+// they have to follow the columns when a column is inserted, deleted, moved or
+// duplicated. A width of 0 means "no saved width" (the column sizes itself).
+export type TableColumnChange =
+  | { type: 'insert'; index: number }
+  | { type: 'delete'; index: number }
+  | { type: 'move'; from: number; to: number }
+  | { type: 'duplicate'; index: number };
+
+export function updateColWidths(colWidths: number[] | undefined, change: TableColumnChange): number[] | undefined {
+  if (!colWidths || colWidths.length === 0) return colWidths;
+
+  const widths = [...colWidths];
+  switch (change.type) {
+    case 'insert':
+      if (change.index < widths.length) widths.splice(change.index, 0, 0);
+      break;
+    case 'delete':
+      if (change.index < widths.length) widths.splice(change.index, 1);
+      break;
+    case 'duplicate':
+      if (change.index < widths.length) widths.splice(change.index + 1, 0, widths[change.index]);
+      break;
+    case 'move': {
+      const last = Math.max(change.from, change.to);
+      if (Math.min(change.from, change.to) >= widths.length) break;
+      while (widths.length <= last) widths.push(0);
+      const [moved] = widths.splice(change.from, 1);
+      widths.splice(change.to, 0, moved);
+      break;
+    }
+  }
+  return widths;
 }

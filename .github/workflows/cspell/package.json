@@ -5,5 +5,8 @@
   "description": "Isolated, hash-pinned install of the cspell CLI for the Check Spelling workflow. Kept out of the main dependency tree so build/deploy are unaffected.",
   "dependencies": {
     "cspell": "9.1.0"
+  },
+  "overrides": {
+    "semver": "^7.8.6"
   }
 }
