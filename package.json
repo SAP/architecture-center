@@ -50,7 +50,7 @@
         "tinypool": "^2.1.2",
         "http-cache-semantics": "^4.3.0",
         "qs": "^6.16.1",
-        "postcss-selector-parser": "^7.1.6",
+        "postcss-selector-parser": "^7.2.1",
         "webpack-dev-middleware": "^7.4.6",
         "katex": "0.18.2",
         "cross-spawn": "^7.1.2",
