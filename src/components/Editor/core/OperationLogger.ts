@@ -3,6 +3,9 @@ import { Operation, generateOpId, OperationType } from './Operations';
 export class OperationLogger {
   private operations: Operation[] = [];
   private lastSyncedOpId: string | null = null;
+  // Last operation handed to onFlush. It (and everything before it) may already
+  // be on its way to the backend, so it must not be changed any more.
+  private lastFlushedOpId: string | null = null;
   private onFlush: (ops: Operation[]) => void;
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
   private flushDebounceMs: number;
@@ -41,8 +44,18 @@ export class OperationLogger {
     this.scheduleFlush();
   }
 
-  logTextInsert(nodeKey: string, offset: number, text: string): void {
+  // Only the newest operation can absorb a follow-up edit, and only while it
+  // has not been sent yet.
+  private getMergeableLastOp(): Operation | undefined {
     const lastOp = this.operations[this.operations.length - 1];
+    if (!lastOp || lastOp.id === this.lastFlushedOpId || lastOp.id === this.lastSyncedOpId) {
+      return undefined;
+    }
+    return lastOp;
+  }
+
+  logTextInsert(nodeKey: string, offset: number, text: string): void {
+    const lastOp = this.getMergeableLastOp();
     if (
       lastOp &&
       lastOp.type === 'INSERT_TEXT' &&
@@ -62,7 +75,7 @@ export class OperationLogger {
   }
 
   logTextDelete(nodeKey: string, offset: number, length: number): void {
-    const lastOp = this.operations[this.operations.length - 1];
+    const lastOp = this.getMergeableLastOp();
     if (
       lastOp &&
       lastOp.type === 'DELETE_TEXT' &&
@@ -139,6 +152,7 @@ export class OperationLogger {
   private flush(): void {
     const unsynced = this.getUnsynced();
     if (unsynced.length === 0) return;
+    this.lastFlushedOpId = unsynced[unsynced.length - 1].id;
     this.onFlush(unsynced);
   }
 
@@ -153,6 +167,7 @@ export class OperationLogger {
   clear(): void {
     this.operations = [];
     this.lastSyncedOpId = null;
+    this.lastFlushedOpId = null;
     this.unsyncedNodeKeys.clear();
     this.onUnsyncedChange?.(this.unsyncedNodeKeys);
     if (this.flushTimer) {

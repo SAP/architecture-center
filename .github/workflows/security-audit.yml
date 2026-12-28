@@ -291,7 +291,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Lint workflows with actionlint
-        uses: reviewdog/action-actionlint@21b0d2b49e827194ccb5d015624c00b5a84c093b # v1.85.0
+        uses: reviewdog/action-actionlint@baca625080939c679f32b67cc19d618524b0adc2 # v1.85.2
         with:
           reporter: github-check
           filter_mode: nofilter
@@ -492,7 +492,7 @@ jobs:
             fs.writeFileSync(path.join(process.env.GITHUB_WORKSPACE, 'npm-audit.sarif'), JSON.stringify(sarif));
       - name: Upload npm audit SARIF
         if: ${{ steps.resolve.outputs.artifact_id != '' }}
-        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
         with:
           sarif_file: npm-audit.sarif
           # Preserve the root category already registered on dev so GitHub can
