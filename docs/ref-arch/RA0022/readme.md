@@ -18,6 +18,7 @@ keywords:
   - api composition
   - ai agents
   - mcp gateway
+  - enterprise ai gateway
   - api lifecycle management
   - api-centric integration
   - api artifact
@@ -42,7 +43,7 @@ contributors:
 discussion: 
 last_update:
   author: rameshvaranganti
-  date: 2026-11-18
+  date: 2026-12-29
 ---
 
 Application Programming Interfaces (APIs) enable integration, interoperability, and data sharing between software systems. With the help of an API management solution like the API Management capability within SAP Integration Suite, you can provide omni-channel and secure access to solutions. Furthermore, it allows you to enforce usage policies for APIs, control API access, analyze API consumption, and more.  
@@ -171,6 +172,24 @@ When adding agents as API consumers, apply the following principles:
 - **Curated tool surface**: Select only the operations an agent needs, and review tool names, descriptions, and input schemas, because agents choose tools based on this metadata.
 - **Observability**: Monitor tool usage, errors, and latency through [API and MCP analytics](https://help.sap.com/docs/integration-suite/isuite-integrations-and-apis/analyze-apis-and-mcp-servers) to support compliance and adoption governance.
 
+### SAP Enterprise AI Gateway
+
+SAP announced **SAP Enterprise AI Gateway** at SAP TechEd 2026. It builds on SAP Integration Suite and is positioned as a unified control and visibility layer for AI traffic across agents, models, tools, and APIs. According to SAP, it extends the existing API management capabilities in SAP Integration Suite to AI traffic, so the same authentication, rate limiting, and policy controls that apply to applications also apply to AI agent callers. It also provides access to multiple LLM providers through a consistent API within SAP Integration Suite. See [Enterprise AI Gateway (SAP)](https://www.sap.com/products/technology-platform/integration-suite/enterprise-ai-gateway.html).
+
+In this reference architecture, SAP Enterprise AI Gateway extends the governance plane described above rather than replacing it:
+
+| Traffic | Governed today with | Scope of SAP Enterprise AI Gateway |
+|---|---|---|
+| Applications calling APIs | API Management policies and API proxies | Same policies, applied consistently |
+| AI agents calling tools | MCP Gateway in SAP Integration Suite | Agent and tool traffic in one control layer |
+| Applications and agents calling LLMs | Model access configured per application | Access to multiple LLM providers through one governed entry point |
+
+When planning for SAP Enterprise AI Gateway, consider the following:
+
+- **Check availability first**: Confirm general availability, service plan, and regional availability for your landscape with SAP before you design productive scenarios around it. Until then, use the MCP Gateway and API Management capabilities described above.
+- **Design policies once**: Define authentication, rate limiting, and payload protection as reusable policies today, so that they apply to agent and model traffic without being rebuilt.
+- **Keep identities consistent**: Use the same identity provider and token validation rules for applications, agents, and model calls, so that usage tracking and auditing can attribute every call to an application, an agent, or a user.
+
 ### API Composition and SAP Knowledge Graph
 
 API Composition (formerly Graph) and SAP Knowledge Graph serve different purposes and should not be confused:
@@ -202,6 +221,7 @@ SAP does not deliver predefined integration scenarios for API-managed integratio
 - [SAP Integration Suite (SAP Community topic page)](https://community.sap.com/topics/integration-suite)  
 - [Model Context Protocol (MCP) in SAP Integration Suite (SAP Help Portal)](https://help.sap.com/docs/integration-suite/isuite-integrations-and-apis/model-context-protocol-mcp)  
 - [Creating an MCP Server (SAP Help Portal)](https://help.sap.com/docs/integration-suite/isuite-integrations-and-apis/creating-mcp-server)  
+- [Enterprise AI Gateway (SAP)](https://www.sap.com/products/technology-platform/integration-suite/enterprise-ai-gateway.html)  
   
 ## Related Missions  
   
