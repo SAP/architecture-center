@@ -19,11 +19,12 @@ keywords:
   - secure document exchange
   - sap integration solution advisory methodology
   - business ai platform
+  - sap cloud alm
+  - b2b monitoring
 sidebar_label: Business to Business Integration
 image: img/ac-soc-med.png
 tags:
   - integration
-  - archive
 hide_table_of_contents: false
 hide_title: false
 toc_min_heading_level: 2
@@ -33,10 +34,11 @@ unlisted: false
 contributors:
   - avikSap
   - fabianleh
+  - rameshvaranganti
 discussion: 
 last_update:
-  author: avikSap
-  date: 2024-08-01
+  author: rameshvaranganti
+  date: 2026-12-29
 ---
 
 With the help of business-to-business (B2B) integration, you can electronically exchange business documents with other organizations. It allows you to extend your business processes beyond your organization’s boundaries to include your business partners such as customers and suppliers. To enable electronic data exchange with those business partners, you need to align with them on common B2B standards, which include document types, transport protocols, partner identification, security features, and more.
@@ -76,6 +78,18 @@ An architecture for B2B integration can be characterized as follows:
 - **Support of B2B standards**: B2B integration relies on agreed standardized formats (such as EDIFACT, ANSI X.12, SAP IDoc) that also include trading partner identifiers and protocols (such as AS2, HTTPS) to ensure compatibility and interoperability between systems.
 - **Secured communication**: As B2B documents are exchanged over the public internet, you need to establish secure communication channels (transport-level security) and configure digital encryption and digital signing of messages (message-level security).
 - **Scaling design and runtime environment**: B2B integration requires a scalable solution that can accommodate the growth of trading partner networks and increasing data load. This may include optimized features for trading partner onboarding and management and processing bulk data.
+- **Central operations**: B2B interchanges are monitored per trading partner and agreement, and failed interchanges raise alerts in the same operations tool used for the rest of the integration landscape.
+
+## Operating B2B Integration
+
+A B2B scenario is only as reliable as the ability to detect and resolve failed interchanges quickly. Trading Partner Management includes a B2B monitor that shows interchanges per trading partner, and it can be connected to SAP Cloud ALM for central monitoring and alerting:
+
+- **Alerting in SAP Cloud ALM**: Connect SAP Cloud ALM to Trading Partner Management and turn on data collection. You can then configure automated alerts based on B2B scenario details such as trading partners, type systems, and message types. See [Integrating SAP Cloud ALM with Trading Partner Management (SAP Community)](https://community.sap.com/t5/integration-blog-posts/integrating-cloud-application-lifecyle-management-calm-with-trading-partner/ba-p/14305621).
+- **One operations view**: Use SAP Cloud ALM for technical monitoring of B2B interchanges alongside Cloud Integration, API Management, and Event Mesh, and SAP Application Interface Framework for business-user error handling in SAP S/4HANA or SAP ECC.
+- **Transport protocols**: Besides AS2, Trading Partner Management supports SFTP for B2B scenarios. Choose the protocol per trading partner agreement, and manage keys and certificates in the security material of the tenant. See [SAP Integration Suite: Q4/2025 Feature Highlights (SAP Community)](https://community.sap.com/t5/integration-blog-posts/sap-integration-suite-q4-2025-feature-highlights/ba-p/14305802).
+- **AI assistance in design**: Integration Advisor and Trading Partner Management use AI to simplify mappings, agreements, and partner configurations. Review the proposed guidelines and mappings before you activate an agreement. See [What is SAP Integration Suite? (SAP Help Portal)](https://help.sap.com/docs/SAP_INTEGRATION_SUITE/51ab953548be4459bfe8539ecaeee98d/911ca5a620e94ab581fa159d76b3b108.html).
+
+For delivery guarantees, retries, and recovery patterns that also apply to B2B scenarios, see [Delivery Semantics and Recovery](../RA0021/readme.md#delivery-semantics-and-recovery) in the App2App reference architecture.
 
 ## Examples in an SAP Context
 
@@ -95,11 +109,14 @@ Alternative architectures and solution options for B2B integration for cloud dep
 - **SAP Business Network and SAP Ariba Solutions**: Instead of interacting with individual trading partners, you can join the SAP Business Network or SAP Ariba solutions for sourcing, procurement, and supplier management. These enable organizations to collaborate as customers or suppliers.  
   Example: Use [SAP Integration Suite, managed gateway for spend management and SAP Business Network](https://help.sap.com/docs/sisgw?locale=en-US) to integrate SAP ERP and SAP S/4HANA backend systems with trading partners and SAP Ariba solutions. Suppliers can also choose alternative integration options like online, EDI, or API-based approaches ([How Suppliers connect to SAP Business Network](https://help.sap.com/docs/business-network-for-trading-partners/introduction-to-business-network/how-suppliers-connect-to-sap-business-network?locale=en-US)).
 
+- **Migration from SAP Process Orchestration**: If B2B scenarios run on the B2B add-on for SAP Process Integration and Orchestration, plan their move to Trading Partner Management as part of the overall migration. See [Transitioning Architectures from SAP NetWeaver](../RA0025/readme.md).
+
 ## Services and Components
 
 - [SAP Integration Suite](https://discovery-center.cloud.sap/serviceCatalog/integration-suite?region=all)
 - [SAP Connectivity service](https://discovery-center.cloud.sap/serviceCatalog/connectivity-service?region=all)
 - [SAP Destination service](https://discovery-center.cloud.sap/serviceCatalog/destination?service_plan=lite&region=all)
+- [SAP Cloud ALM](https://discovery-center.cloud.sap/serviceCatalog/sap-cloud-alm?region=all)
 
 ## Resources
 
