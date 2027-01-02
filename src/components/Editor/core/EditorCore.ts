@@ -4375,14 +4375,9 @@ export class EditorCore {
       children: newChildren,
     });
 
-    // Log operation for delta sync
-    if (this.opLogger) {
-      const newBlock = getNode(this.state, newBlockKey);
-      if (newBlock) {
-        const { parent: _parent, ...blockWithoutParent } = newBlock;
-        this.opLogger.logNodeInsert(newBlockKey, block.parent, blockIndex + 1, blockWithoutParent);
-      }
-    }
+    // Log the copy and everything inside it, so other editors and the backend
+    // receive the duplicated text and not only an empty block.
+    this.logInsertedSubtree(newBlockKey, block.parent, blockIndex + 1);
 
     // Set selection to the new block
     const firstText = findFirstTextNode(this.state, newBlockKey);
